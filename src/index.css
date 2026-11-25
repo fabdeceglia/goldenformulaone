@@ -1126,6 +1126,10 @@ a:hover {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .modal {
+    transition: none;
+  }
+
   .spinner {
     animation-duration: 2s;
   }
@@ -1606,6 +1610,9 @@ a:hover {
   color: var(--ink);
   overflow: hidden;
   box-shadow: 0 40px 80px -34px rgba(20, 14, 4, 0.65);
+  /* The frame height is pinned to the measured content by Modal, so a data
+     load grows or shrinks the panel smoothly instead of snapping. */
+  transition: height 0.18s ease;
 }
 
 .modal::backdrop {
@@ -1629,10 +1636,31 @@ a:hover {
 /* The replay needs the width for a circuit and a standings tower side by side. */
 .modal--wide {
   width: min(1180px, 96vw);
+  /* These dialogs all open on a fetch, so give the loading state a real frame
+     to sit in; the panel then only has to ease to the final height. */
+  min-height: min(64vh, 34rem);
 }
 
 .modal--wide .modal__scroll {
   max-height: 92vh;
+}
+
+/* A fill dialog keeps the stylesheet height and scrolls its own regions, so no
+   inner panel can run past the visible bottom edge. */
+.modal--fill {
+  height: 92vh;
+  height: 92dvh;
+}
+
+.modal--fill .modal__scroll {
+  height: 100%;
+  overflow: hidden;
+}
+
+/* Loading fills the floor set above, so the spinner sits in the middle of the
+   frame instead of at the top of a mostly empty panel. */
+.modal--wide .replay__loading {
+  min-height: min(52vh, 28rem);
 }
 
 /* The featured panel is designed as a full-width card; inside the dialog it
@@ -2163,6 +2191,14 @@ a:hover {
   padding: 1.4rem 1.5rem 1.7rem;
 }
 
+/* The comparison fills the dialog frame: the header stays put and each column
+   gets its own scroll area, so the picker ends exactly at the visible edge. */
+.modal--fill .compare {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
 .compare__head {
   padding-right: 2.6rem;
 }
@@ -2187,6 +2223,13 @@ a:hover {
   /* Both columns share one height, so the picker runs from the top of the
      radar down to the bottom of the comparison table. */
   align-items: stretch;
+}
+
+/* Inside the fixed frame the body takes what is left under the header; the
+   columns then scroll their own content. */
+.modal--fill .compare__body {
+  flex: 1;
+  min-height: 0;
 }
 
 /* The picker copies the standings' order and colours, but as a toggle list:
@@ -2221,24 +2264,20 @@ a:hover {
   font-variant-numeric: tabular-nums;
 }
 
-/* The list is taken out of flow so a full 25-driver grid can never make the row
-   taller than the plot: the wrapper takes the leftover height, the list scrolls
-   inside it. */
+/* The list takes the height left under the picker's head and scrolls inside
+   it, so a full 25-driver grid can never make the row taller than the plot. */
 .compare__list-wrap {
-  position: relative;
   flex: 1;
   min-height: 0;
+  overflow: auto;
 }
 
 .compare__list {
-  position: absolute;
-  inset: 0;
   display: grid;
   align-content: start;
   gap: 0.1rem;
   margin: 0;
   padding: 0.3rem;
-  overflow: auto;
   list-style: none;
 }
 
@@ -2358,6 +2397,21 @@ a:hover {
 
 .compare__plot {
   min-width: 0;
+}
+
+/* The radar and table are taller than the frame on short screens; this column
+   scrolls rather than pushing the dialog past the viewport. */
+.modal--fill .compare__plot {
+  min-height: 0;
+  overflow: auto;
+}
+
+/* The loading state fills the plot column, keeping the spinner in the middle of
+   where the radar will appear. */
+.compare__plot-loading {
+  display: grid;
+  align-content: center;
+  height: 100%;
 }
 
 .compare__radar {
@@ -2514,6 +2568,25 @@ a:hover {
   .compare__list-wrap {
     flex: none;
     height: 13rem;
+  }
+
+  /* A stacked frame has no side-by-side columns to scroll; let the dialog
+     scroll as a whole again. */
+  .modal--fill {
+    height: fit-content;
+  }
+
+  .modal--fill .modal__scroll {
+    height: auto;
+    overflow: auto;
+  }
+
+  .modal--fill .compare {
+    height: auto;
+  }
+
+  .modal--fill .compare__plot {
+    overflow: visible;
   }
 }
 

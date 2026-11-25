@@ -142,7 +142,7 @@ export function CompareDialog<Stat extends CompareStat>({
   })
 
   return (
-    <Modal label={label} size="wide" onClose={onClose}>
+    <Modal label={label} size="wide" fill onClose={onClose}>
       <div className="compare">
         <header className="compare__head">
           <h2 className="compare__title">{title}</h2>
@@ -216,7 +216,9 @@ export function CompareDialog<Stat extends CompareStat>({
             ) : error ? (
               <ErrorState message={error} onRetry={() => setNonce((value) => value + 1)} />
             ) : loading && !stats ? (
-              <Loading message="Loading season data…" />
+              <div className="compare__plot-loading">
+                <Loading message="Loading season data…" />
+              </div>
             ) : picked.length < 2 ? (
               <Empty message="No season data for the selection yet." />
             ) : (
