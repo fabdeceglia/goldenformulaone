@@ -210,6 +210,7 @@ describe('refreshSession source priority', () => {
     expect(result.state).toBe('final')
     expect(result.source).toBe('jolpica')
     expect(result.session?.results[0].components?.Q3.time).toBe('1:15.300')
+    expect(result.session?.results[0].components?.GRID.position).toBe(1)
     expect(result.session?.results[1].components?.Q3).toBeUndefined()
     expect(result.session?.results[1].time).toBe('1:16.800')
   })

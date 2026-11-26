@@ -438,7 +438,7 @@ a:hover {
   font-size: 0.76rem;
 }
 
-/* Table | Grid. The same pill as the session tabs, pushed to the far end of the
+/* Results | Grid. The same pill as the session tabs, pushed to the far end of the
    subhead so the two controls read as one row: what session, and how to see it. */
 .view-toggle {
   display: inline-flex;
@@ -553,7 +553,7 @@ a:hover {
 
 /* Session tabs on the left; the view toggle and Replay on the right. The
    wrapper owns the push so the two controls stay together whether or not the
-   Table | Grid toggle is present. */
+   Results | Grid toggle is present. */
 .results-actions {
   display: flex;
   flex-wrap: wrap;
@@ -936,6 +936,27 @@ a:hover {
   font-weight: 700;
 }
 
+/* A grid penalty is a net movement, so the badge says how many places were
+   lost (red) or gained (green) between qualifying and the start. */
+.plate__move {
+  flex: none;
+  padding: 0.04rem 0.28rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.64rem;
+  font-weight: 800;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.plate__move.is-drop {
+  color: var(--red-ink);
+}
+
+.plate__move.is-gain {
+  color: var(--battle-green);
+}
+
 /* One dot per segment: filled when a time was set, hollow when the car was
    already out of that part of qualifying. */
 .plate__dots {
@@ -957,6 +978,13 @@ a:hover {
 
 .grid__out {
   margin-top: 0.4rem;
+}
+
+/* Explains why the grid order can differ from the table above it. */
+.grid__note {
+  margin: 0 0 0.85rem;
+  color: var(--ink-muted);
+  font-size: 0.72rem;
 }
 
 .grid__out-title {
@@ -3605,7 +3633,7 @@ a:hover {
 
   /* The session selector in the results head wraps to two rows on a phone, so it
      squares off for the same reason as the section bar — chips included. The
-     Table|Grid toggle beside it follows, so the row reads as one control strip. */
+     Results|Grid toggle beside it follows, so the row reads as one control strip. */
   .tabs--compact,
   .view-toggle {
     border-radius: 0;

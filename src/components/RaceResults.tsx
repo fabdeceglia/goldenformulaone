@@ -251,7 +251,7 @@ export function RaceResults({
                   aria-pressed={view === 'table'}
                   onClick={() => setView('table')}
                 >
-                  Table
+                  Results
                 </button>
                 <button
                   type="button"

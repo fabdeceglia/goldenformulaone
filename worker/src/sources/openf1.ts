@@ -202,14 +202,23 @@ export function resolveSession(
   return nearest && nearestDistance <= 3 * 86_400_000 ? nearest : null
 }
 
-async function startingGrid(
+/**
+ * The starting grid a session produced, keyed by car number.
+ *
+ * OpenF1 publishes the grid on the qualifying session, not on the race, and it
+ * is the grid after penalties. A race asks for its qualifying session's grid;
+ * qualifying asks for its own, which is what the grid view needs to show how far
+ * each car moved from its classification place.
+ */
+export async function fetchStartingGrid(
   race: Race,
   code: SessionCode,
   sessions: readonly OpenF1SessionRow[],
   env: Env,
   options: SourceOptions,
 ): Promise<Map<number, number>> {
-  const gridCode: SessionCode | null = code === 'R' ? 'Q' : code === 'SR' ? 'SQ' : null
+  const gridCode: SessionCode | null =
+    code === 'R' ? 'Q' : code === 'SR' ? 'SQ' : code === 'Q' || code === 'SQ' ? code : null
   if (!gridCode) return new Map()
 
   const resolved = resolveSession(race, gridCode, sessions)
@@ -230,22 +239,27 @@ async function startingGrid(
 
   // The grid feed is normally available for qualifying. If it is not, fall
   // back to the qualifying classification order: the same order minus any grid
-  // penalties, and it may omit drivers without a qualifying time.
-  try {
-    const rows = await request<OpenF1ResultRow[]>(
-      `/session_result?session_key=${resolved.session_key}`,
-      env,
-      options,
-    )
-    return new Map(
-      (Array.isArray(rows) ? rows : [])
-        .filter((row) => typeof row.position === 'number' && row.position > 0)
-        .map((row) => [row.driver_number, row.position as number]),
-    )
-  } catch (cause) {
-    if (options.signal?.aborted) throw cause
-    return new Map()
+  // penalties, and it may omit drivers without a qualifying time. For the
+  // qualifying session itself that fallback would pretend the classification
+  // is the grid, so only races use it.
+  if (gridCode !== code) {
+    try {
+      const rows = await request<OpenF1ResultRow[]>(
+        `/session_result?session_key=${resolved.session_key}`,
+        env,
+        options,
+      )
+      return new Map(
+        (Array.isArray(rows) ? rows : [])
+          .filter((row) => typeof row.position === 'number' && row.position > 0)
+          .map((row) => [row.driver_number, row.position as number]),
+      )
+    } catch (cause) {
+      if (options.signal?.aborted) throw cause
+    }
   }
+
+  return new Map()
 }
 
 export async function fetchSessionResult(
@@ -283,7 +297,12 @@ export async function fetchSessionResult(
       // a valid result into an error because the enrichment feed failed.
     }
 
-    const gridByDriver = await startingGrid(race, code, sessions, env, options)
+    // Only the race table reads the grid column. Qualifying gets its grid from
+    // `refreshSession`, which needs it for the jolpica path too.
+    const gridByDriver =
+      code === 'R' || code === 'SR'
+        ? await fetchStartingGrid(race, code, sessions, env, options)
+        : new Map<number, number>()
     const counts = rawCompleteness(rows)
     const completeness = assessCompleteness(counts, expectedDrivers, code)
     const window = sessionWindows(race).find((candidate) => candidate.entry.code === code)

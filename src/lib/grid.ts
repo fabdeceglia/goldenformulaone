@@ -5,10 +5,13 @@ import { formatGap, parseSessionTime } from './format'
 export { QUALIFYING_SEGMENTS }
 
 /**
- * The Starting Grid is a second reading of a qualifying classification — the same
- * payload the table renders, laid out the way the cars line up. Everything it
- * needs is derived here so the component stays presentational and this stays
- * testable without a DOM.
+ * The Starting Grid is the order the cars actually line up in. That is not
+ * always the qualifying classification: the Worker attaches OpenF1's published
+ * grid, which has the penalties applied, to the `GRID` component. When that
+ * feed is missing the view falls back to the classification order.
+ *
+ * Everything is derived here so the component stays presentational and this
+ * stays testable without a DOM.
  */
 
 /**
@@ -24,19 +27,28 @@ export interface GridEntry {
   segments: boolean[]
   /** Gap to pole, e.g. "+0.149". Null for the pole itself and for no time. */
   gap: string | null
+  /** Published starting-grid slot; null when the car has no place on the grid. */
+  slot: number | null
+  /**
+   * Places moved between the qualifying classification and the grid. Positive
+   * means the car dropped (a penalty), negative means it gained.
+   */
+  delta: number | null
 }
 
 export interface GridLayout {
   /**
-   * Cars that line up, in classification order. The slot is the array index:
-   * the grid is renumbered, because a car that was excluded moves everyone
-   * behind it up a place, and the API's own positions leave the gap behind.
+   * Cars that line up, in grid order. The slot is the array index when there is
+   * no published grid; otherwise it is the slot OpenF1 reports, because a car
+   * that was excluded moves everyone behind it up a place.
    */
   grid: GridEntry[]
-  /** Cars with no time: ordered by the API, but not on the grid. */
+  /** Cars with no place on the grid, ordered by the API's classification. */
   unclassified: GridEntry[]
   /** Segment codes for this session, e.g. `['Q1', 'Q2', 'Q3']`. */
   segments: readonly string[]
+  /** True when the order comes from the published grid, not the classification. */
+  applied: boolean
 }
 
 /**
@@ -48,10 +60,28 @@ function isUnclassified(entry: AlphaSessionEntry): boolean {
   return entry.is_classified === false
 }
 
+/** A real classification place, or null for an unclassified car. */
+function qualifiedPosition(entry: AlphaSessionEntry): number | null {
+  if (isUnclassified(entry)) return null
+  return Number.isFinite(entry.position) ? entry.position : null
+}
+
+/** The published grid slot attached by the Worker, when there is one. */
+function gridSlot(entry: AlphaSessionEntry): number | null {
+  const position = entry.components?.GRID?.position
+  return typeof position === 'number' && Number.isFinite(position) && position > 0 ? position : null
+}
+
 /** The API's ordering, with anything unnumbered pushed to the back. */
 function byPosition(a: AlphaSessionEntry, b: AlphaSessionEntry): number {
   const left = Number.isFinite(a.position) ? a.position : Number.MAX_SAFE_INTEGER
   const right = Number.isFinite(b.position) ? b.position : Number.MAX_SAFE_INTEGER
+  return left - right
+}
+
+function bySlot(a: GridEntry, b: GridEntry): number {
+  const left = a.slot ?? Number.MAX_SAFE_INTEGER
+  const right = b.slot ?? Number.MAX_SAFE_INTEGER
   return left - right
 }
 
@@ -71,30 +101,51 @@ export function segmentParticipation(
 }
 
 /**
- * A qualifying classification, split into the rows that make the grid and any
- * car that did not set a time. Not every classified entry lines up — the API
- * orders an `NC` car with the rest — so it is pulled out to sit behind the rows
- * that will actually take the start.
+ * A qualifying classification, split into the cars that line up and any car
+ * that holds no grid slot.
+ *
+ * The published grid is used whenever at least one row carries one: OpenF1
+ * renumbers the slots after exclusions and penalties, and a car that set no
+ * qualifying time can still take a place (a pit-lane start, a steward's
+ * decision). Without the feed, the classification order is the fallback and
+ * every `NC` car sits behind the rows that will actually take the start.
  */
 export function gridRows(session: AlphaSessionResults): GridLayout {
   const segments = QUALIFYING_SEGMENTS[session.code] ?? []
 
-  const rows = [...session.results].sort(byPosition).map<GridEntry>((entry) => ({
-    entry,
-    segments: segmentParticipation(entry, segments),
-    gap: null,
-  }))
+  const rows = session.results.map<GridEntry>((entry) => {
+    const slot = gridSlot(entry)
+    const qualified = qualifiedPosition(entry)
+    return {
+      entry,
+      segments: segmentParticipation(entry, segments),
+      gap: null,
+      slot,
+      delta: slot !== null && qualified !== null ? slot - qualified : null,
+    }
+  })
 
-  const grid = rows.filter((row) => !isUnclassified(row.entry))
-  const unclassified = rows.filter((row) => isUnclassified(row.entry))
+  const applied = rows.some((row) => row.slot !== null)
+  const ordered = applied
+    ? [...rows].sort(bySlot)
+    : [...rows].sort((a, b) => byPosition(a.entry, b.entry))
 
-  // Every gap is measured against the pole car, so the leader's own time is the
-  // reference rather than a per-row pair.
-  const poleMillis = parseSessionTime(grid[0]?.entry.time)
+  const onGrid = ordered.filter((row) => (applied ? row.slot !== null : !isUnclassified(row.entry)))
+  const offGrid = ordered.filter((row) => (applied ? row.slot === null : isUnclassified(row.entry)))
+
+  // Every gap is measured against the pole car. In grid order the pole may
+  // have been demoted, so take the classification leader rather than the first
+  // plate.
+  const poleMillis = parseSessionTime(
+    [...rows]
+      .filter((row) => qualifiedPosition(row.entry) !== null)
+      .sort((a, b) => byPosition(a.entry, b.entry))[0]?.entry.time,
+  )
 
   return {
-    grid: grid.map((row) => ({ ...row, gap: gapToPole(row.entry, poleMillis) })),
-    unclassified,
+    grid: onGrid.map((row) => ({ ...row, gap: gapToPole(row.entry, poleMillis) })),
+    unclassified: offGrid,
     segments,
+    applied,
   }
 }

@@ -55,6 +55,7 @@ function entry(position: number, driverNumber: number, code: SessionCode): Alpha
       abbreviation: `D${driverNumber}`,
       given_name: `Driver ${driverNumber}`,
       family_name: 'Test',
+      permanent_car_number: driverNumber,
     },
     team: { id: `team-${driverNumber}`, name: `Team ${driverNumber}` },
     position,

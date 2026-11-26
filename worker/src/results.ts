@@ -10,6 +10,7 @@ import {
   type SourceStatus,
 } from '../../src/shared/results'
 import { sessionWindows } from '../../src/shared/schedule'
+import { attachStartingGrid } from '../../src/shared/openf1Map'
 import { readResult, writeResultIfNewer } from './cache'
 import {
   CRON_SESSION_CAP,
@@ -35,6 +36,7 @@ import {
 } from './sources/jolpica'
 import {
   fetchSessionResult as fetchOpenF1Session,
+  fetchStartingGrid,
   type OpenF1Outcome,
   type OpenF1SessionRow,
 } from './sources/openf1'
@@ -97,6 +99,25 @@ function openF1Allowed(cached: CachedResult | null, now: number): boolean {
 
 function isQualifying(code: SessionCode): boolean {
   return code === 'Q' || code === 'SQ'
+}
+
+/**
+ * Grid slots already attached to a cached session. A recheck whose grid fetch
+ * fails must not strip a grid the cache already has, so the previous slots are
+ * the fallback until OpenF1 answers again.
+ */
+function cachedGrid(session: AlphaSessionResults | null): Map<number, number> | null {
+  if (!session) return null
+
+  const slots = session.results.flatMap((entry) => {
+    const car = entry.car_number ?? entry.driver.permanent_car_number
+    const position = entry.components?.GRID?.position
+    return typeof car === 'number' && typeof position === 'number'
+      ? ([[car, position]] as const)
+      : []
+  })
+
+  return slots.length > 0 ? new Map(slots) : null
 }
 
 /** Apply the per-source backoff policy and record when it expires. */
@@ -238,11 +259,16 @@ function chooseProvisional(
   cached: CachedResult | null,
   ctx: RefreshContext,
   sources: CachedResult['sources'],
+  gridByDriver: ReadonlyMap<number, number> | null,
 ): CachedResult {
   const jolpicaSession =
-    jolpica.check.state === 'ready' && jolpica.session?.results.length ? jolpica.session : null
+    jolpica.check.state === 'ready' && jolpica.session?.results.length
+      ? attachStartingGrid(jolpica.session, gridByDriver)
+      : null
   const openf1Session =
-    openf1?.check.state === 'ready' && openf1.session?.results.length ? openf1.session : null
+    openf1?.check.state === 'ready' && openf1.session?.results.length
+      ? attachStartingGrid(openf1.session, gridByDriver)
+      : null
 
   if (openf1Session && openf1?.check.complete) {
     return baseResult(target, cached, ctx, {
@@ -407,18 +433,47 @@ export async function refreshSession(
         : null
       : jolpica.session
 
+  // The starting grid is a separate feed from the classification, and the only
+  // place the grid penalties appear. Fetch it for qualifying even when jolpica
+  // already has the complete classification, but only after the session has
+  // ended: OpenF1 does not publish a grid while the cars are still running.
+  let gridByDriver: Map<number, number> | null = null
+  if (isQualifying(target.code) && ctx.now >= target.window.end && openF1Allowed(cached, ctx.now)) {
+    try {
+      const sessions = await getOpenF1Sessions(ctx)
+      gridByDriver = await fetchStartingGrid(
+        target.race,
+        target.code,
+        sessions,
+        ctx.env,
+        ctx.options,
+      )
+    } catch (cause) {
+      if (ctx.options.signal?.aborted) throw cause
+    }
+  }
+
+  const gridForSession =
+    gridByDriver && gridByDriver.size > 0
+      ? gridByDriver
+      : isQualifying(target.code)
+        ? cachedGrid(cached?.session ?? null)
+        : null
+
+  const finalWithGrid = finalSession ? attachStartingGrid(finalSession, gridForSession) : null
+
   if (cached?.state === 'final') {
     return writeResultIfNewer(
       ctx.env,
-      finalRecheckCandidate(cached, jolpica, finalSession, ctx, sources),
+      finalRecheckCandidate(cached, jolpica, finalWithGrid, ctx, sources),
       cached,
     )
   }
 
-  if (jolpica.check.complete && finalSession) {
+  if (jolpica.check.complete && finalWithGrid) {
     return writeResultIfNewer(
       ctx.env,
-      finalCandidate(target, finalSession, cached, ctx, sources),
+      finalCandidate(target, finalWithGrid, cached, ctx, sources),
       cached,
     )
   }
@@ -430,7 +485,7 @@ export async function refreshSession(
   ) {
     return writeResultIfNewer(
       ctx.env,
-      chooseProvisional(target, jolpica, jolpicaCheck, openf1, cached, ctx, sources),
+      chooseProvisional(target, jolpica, jolpicaCheck, openf1, cached, ctx, sources, gridByDriver),
       cached,
     )
   }

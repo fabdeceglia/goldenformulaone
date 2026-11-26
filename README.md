@@ -183,7 +183,9 @@ Notes:
   per-segment `duration` array is mapped to the same Q1/Q2/Q3 components the starting grid
   uses. For races and sprints, the grid column comes from OpenF1's starting-grid feed for the
   corresponding qualifying session (`Q` for `R`, `SQ` for `SR`), falling back to the
-  qualifying classification order when that feed is unavailable.
+  qualifying classification order when that feed is unavailable. The same feed is attached to
+  the `Q`/`SQ` payload for the grid view, where its order and the difference from the
+  classification expose grid penalties.
 - **The Worker does the polling.** While a result is pending or provisional it is refreshed
   about once a minute (`pollAfterMs` in the response); polling stops as soon as the table is
   final, and a hidden tab is checked immediately when it comes back into view. A two-minute
@@ -242,27 +244,33 @@ Wrangler; Vite ignores it.
 
 ### The Starting Grid
 
-Qualifying and sprint qualifying can be read two ways. A **Table | Grid** toggle sits at the
+Qualifying and sprint qualifying can be read two ways. A **Results | Grid** toggle sits at the
 far end of the session bar — only for `Q` and `SQ`, because only they have a grid to show —
 and the table stays the default, so nothing changes for anyone who does not go looking.
 
 The grid is drawn from the payload already on screen: switching views makes **no new
-request**. Each plate carries the grid slot, the **car number** in the livery colour, the
-driver over the team, one dot per segment (filled when a time was set in it, hollow when the
-car was already out of that part of qualifying) and the gap to pole. Every car is measured
-against the pole, so the pole plate has no gap to show — it prints the **pole time** itself,
-in ink rather than as a muted delta. The pole-sitter also gets the heavier plate and a red
-slot label.
+request**. The Worker attaches OpenF1's published starting grid — the grid after penalties —
+to the qualifying payload as a `GRID` component, so the table keeps the qualifying
+classification and the grid shows the order the cars actually line up in. When OpenF1 has not
+published the grid yet, the view falls back to the classification order.
 
-Cars that set no time are not on the grid: they are pulled out of the classification and
-listed below it as **Did not qualify**, with no slot and an `NC` mark. Slots are numbered
-from 1 in grid order rather than taken from the API, so an excluded car does not leave a hole
-behind it — Singapore's sprint qualifying has two cars retire in SQ3, and the 20 that remain
+Each plate carries the grid slot, the **car number** in the livery colour, the driver over the
+team, one dot per segment (filled when a time was set in it, hollow when the car was already out
+of that part of qualifying) and the gap to pole. A car that moved between its qualifying place
+and the grid also carries a badge: **−2** in red for places lost, **+1** in green for places
+gained. Every car is measured against the pole, so the pole plate has no gap to show — it prints
+the **pole time** itself, in ink rather than as a muted delta. The car at the front of the grid
+gets the heavier plate and a red slot label.
+
+Cars that hold no grid slot are pulled out of the grid and listed below it as **Not on the
+grid**, with no slot and an `NC` mark. Slots come from the published grid when it exists;
+otherwise they are numbered from 1 in classification order, so an excluded car does not leave a
+hole behind it — Singapore's sprint qualifying has two cars retire in SQ3, and the 20 that remain
 are grid slots 1–20.
 
 Two details worth knowing:
 
-- **The two columns are one ordered list.** The classification stays in reading order and CSS
+- **The two columns are one ordered list.** The grid stays in reading order and CSS
   drops every second plate half a row, which is what makes the columns interlock. A screen
   reader, and the single-column layout a phone falls back to, both read the grid straight
   down from pole.

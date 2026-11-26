@@ -254,3 +254,39 @@ export function mapOpenF1Results(
     results,
   }
 }
+
+/**
+ * Attach the published starting grid to a classification.
+ *
+ * jolpica's qualifying payload is only the qualifying order: the grid the
+ * session produced, with any penalties applied, lives in OpenF1's
+ * `/starting_grid` feed. Store it in the same `GRID` component the race table
+ * already reads, so the table stays the classification and the grid view can
+ * use the official slots without a second payload.
+ */
+export function attachStartingGrid(
+  session: AlphaSessionResults,
+  gridByDriver: ReadonlyMap<number, number> | null | undefined,
+): AlphaSessionResults {
+  if (!gridByDriver || gridByDriver.size === 0) return session
+
+  let changed = false
+  const results = session.results.map((entry) => {
+    const car = entry.car_number ?? entry.driver.permanent_car_number
+    if (typeof car !== 'number') return entry
+
+    const position = gridByDriver.get(car)
+    if (position === undefined || entry.components?.GRID?.position === position) return entry
+
+    changed = true
+    return {
+      ...entry,
+      components: {
+        ...(entry.components ?? {}),
+        GRID: { key: 'GRID', name: 'Grid Position', position },
+      },
+    }
+  })
+
+  return changed ? { ...session, results } : session
+}
