@@ -73,6 +73,12 @@ export interface Race {
   Sprint?: Session
   SprintQualifying?: Session
   Qualifying?: Session
+  /**
+   * Not part of the Ergast calendar payload (the alpha rounds carry it).
+   * Accepted here so a cancelled round can be skipped when the season's
+   * closing edge is picked.
+   */
+  is_cancelled?: boolean
 }
 
 export interface DriverStanding {

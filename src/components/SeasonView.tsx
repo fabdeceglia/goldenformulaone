@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { Race, SessionCode } from '../api/types'
 import { useSeasonRounds } from '../hooks/useSeasonRounds'
-import { TODAY, findFeaturedEvent, raceDayKey } from '../lib/schedule'
+import { TODAY, findFeaturedEvent, raceDayKey, reviewSeason, seasonPhase } from '../lib/schedule'
 import { Calendar } from './Calendar'
 import { CircuitInfoPanel } from './CircuitInfo'
 import { ConstructorStandings } from './ConstructorStandings'
@@ -11,6 +11,7 @@ import { Home } from './Home'
 import { Modal } from './Modal'
 import { NewsPanel } from './NewsPanel'
 import { RaceResults } from './RaceResults'
+import { SeasonReviewBar } from './SeasonReview'
 import { Tabs } from './Tabs'
 import type { Tab } from './Tabs'
 
@@ -42,6 +43,30 @@ export function SeasonView({ season, races }: SeasonViewProps) {
   const [infoRace, setInfoRace] = useState<Race | null>(null)
 
   const featured = useMemo(() => findFeaturedEvent(races, TODAY), [races])
+
+  // Once the calendar's last weekend is over the hero becomes a season review.
+  // `/current/races` can roll over to the next season before its first round,
+  // in which case the review still summarises the year that just finished.
+  const phase = useMemo(() => seasonPhase(races, TODAY), [races])
+  const reviewYear = useMemo(() => reviewSeason(races, season, TODAY), [races, season])
+
+  // The reviewed season's own calendar is only available while jolpica's
+  // "current" has not rolled over; without it the round count and the final
+  // round are unknown, and the hero drops them rather than guessing.
+  const reviewedRaces = useMemo(
+    () =>
+      phase === 'review'
+        ? races.filter((race) => race.season === reviewYear && !race.is_cancelled)
+        : [],
+    [phase, races, reviewYear],
+  )
+  const reviewRounds = reviewedRaces.length > 0 ? reviewedRaces.length : null
+  const finalRound = reviewedRaces.length > 0 ? reviewedRaces[reviewedRaces.length - 1].round : null
+
+  // During the review the standings sections follow the year the hero is
+  // summarising, so "Compare drivers" lands on the champion vs runner-up even
+  // after jolpica has rolled the calendar over.
+  const standingsSeason = phase === 'review' ? reviewYear : season
 
   // Results are keyed by the alpha API's own opaque round ids, so resolve the
   // whole season's mapping once rather than per round. The Worker resolves the
@@ -77,19 +102,28 @@ export function SeasonView({ season, races }: SeasonViewProps) {
       <Tabs tabs={TABS} active={tab} onChange={changeTab} />
 
       {/* Every section keeps the upcoming/current event in view, except home
-          where it is rendered at full size. */}
-      {tab !== 'home' && featured && (
-        <FeaturedEventBar featured={featured} onOpen={() => changeTab('home')} />
-      )}
+          where it is rendered at full size. Once the season is over the bar
+          advertises the review instead of the finished final round. */}
+      {tab !== 'home' &&
+        (phase === 'review' ? (
+          <SeasonReviewBar season={reviewYear} onOpen={() => changeTab('home')} />
+        ) : (
+          featured && <FeaturedEventBar featured={featured} onOpen={() => changeTab('home')} />
+        ))}
 
       <div id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`}>
         {tab === 'home' && (
           <Home
             season={season}
             featured={featured}
+            phase={phase}
+            reviewYear={reviewYear}
+            reviewRounds={reviewRounds}
+            finalRound={finalRound}
             onOpenNews={() => changeTab('news')}
             onShowCircuitInfo={setInfoRace}
             onOpenSession={openRace}
+            onOpenFinalRace={openRace}
           />
         )}
 
@@ -105,8 +139,8 @@ export function SeasonView({ season, races }: SeasonViewProps) {
           />
         )}
 
-        {tab === 'drivers' && <DriverStandings season={season} />}
-        {tab === 'constructors' && <ConstructorStandings season={season} />}
+        {tab === 'drivers' && <DriverStandings season={standingsSeason} />}
+        {tab === 'constructors' && <ConstructorStandings season={standingsSeason} />}
 
         {tab === 'results' && (
           <RaceResults

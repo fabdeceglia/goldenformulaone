@@ -10,6 +10,8 @@ interface ConstructorCompareDialogProps {
   season: string
   /** The standings rows, which are also the picker's team list. */
   standings: readonly ConstructorStanding[]
+  /** Constructor ids picked when the dialog opens; defaults to the top two. */
+  initial?: readonly string[]
   onClose: () => void
 }
 
@@ -51,6 +53,7 @@ const ROWS: readonly CompareRow<ConstructorCompareStat>[] = [
 export function ConstructorCompareDialog({
   season,
   standings,
+  initial,
   onClose,
 }: ConstructorCompareDialogProps) {
   return (
@@ -69,7 +72,9 @@ export function ConstructorCompareDialog({
           ink: readableInk(livery),
         }
       })}
-      initial={standings.slice(0, 2).map((standing) => standing.Constructor.constructorId)}
+      initial={
+        initial ?? standings.slice(0, 2).map((standing) => standing.Constructor.constructorId)
+      }
       axes={CONSTRUCTOR_COMPARE_AXES}
       rows={ROWS}
       idOf={(stat) => stat.constructorId}

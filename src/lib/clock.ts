@@ -10,7 +10,9 @@
 const OVERRIDE: number | null = readOverride()
 
 function readOverride(): number | null {
-  if (!import.meta.env.DEV) return null
+  // `src/lib/schedule.ts` is imported by the Node test runner too, where there
+  // is no window to read the query string from.
+  if (!import.meta.env.DEV || typeof window === 'undefined') return null
 
   const value = new URLSearchParams(window.location.search).get('now')
   if (!value) return null

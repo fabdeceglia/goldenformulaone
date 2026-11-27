@@ -1035,6 +1035,11 @@ a:hover {
   background: var(--red-deep);
 }
 
+.button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
 .button--ghost {
   background: transparent;
   border-color: var(--line-strong);
@@ -1218,6 +1223,34 @@ a:hover {
   background: var(--line-strong);
 }
 
+/* The off-season review keeps the hero's shape but takes the amber spine, so
+   it reads as the season's calm epilogue rather than a finished race weekend. */
+.hero--review::before {
+  background: var(--amber);
+}
+
+/* The review's header spans both columns, so the drivers' and constructors'
+   tables begin on the same line instead of the constructors table starting up
+   beside the title. */
+.hero--review {
+  grid-template-areas:
+    'head head'
+    'main schedule';
+}
+
+.hero--review .hero__review-head {
+  grid-area: head;
+  min-width: 0;
+}
+
+.hero--review .hero__main {
+  grid-area: main;
+}
+
+.hero--review .hero__schedule {
+  grid-area: schedule;
+}
+
 .hero__main {
   min-width: 0;
 }
@@ -1306,6 +1339,120 @@ a:hover {
 
 .hero__meta--muted {
   color: var(--ink-muted);
+}
+
+/* The next-event line under the review's actions. */
+.hero__next {
+  margin-top: 0.8rem;
+}
+
+/* ---------- Season review podium ---------- */
+
+/* The top three as a compact ladder. The champion's row carries a full colour
+   bar; the others a thin rule, so the hierarchy reads at a glance. */
+.podium {
+  margin: 0.55rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.podium__row {
+  display: grid;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.42rem 0;
+  border-bottom: 1px dashed var(--line);
+  font-size: 0.82rem;
+}
+
+.podium__row:last-child {
+  border-bottom: 0;
+}
+
+.podium--drivers .podium__row {
+  grid-template-columns: 1.1rem 4px 2.7rem minmax(0, 1fr) auto auto;
+}
+
+.podium--teams .podium__row {
+  grid-template-columns: 1.1rem 4px minmax(0, 1fr) auto auto;
+}
+
+.podium__pos {
+  color: var(--ink-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.podium__bar {
+  align-self: stretch;
+  width: 1px;
+  border-radius: 1px;
+  opacity: 0.55;
+}
+
+.podium__row--champion .podium__bar {
+  width: 4px;
+  opacity: 1;
+}
+
+.podium__row--champion .podium__pos {
+  color: var(--ink);
+}
+
+.podium__row--champion .podium__name {
+  font-weight: 700;
+}
+
+.podium__code {
+  padding: 0.08rem 0.3rem;
+  border-radius: 3px;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.podium__who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.podium__name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.podium__team {
+  overflow: hidden;
+  color: var(--ink-muted);
+  font-size: 0.68rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.podium__points {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.podium__unit {
+  color: var(--ink-muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.podium__wins {
+  color: var(--ink-muted);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .hero__schedule {
@@ -1453,6 +1600,10 @@ a:hover {
 
 .event-bar--final {
   border-left-color: var(--line-strong);
+}
+
+.event-bar--review {
+  border-left-color: var(--amber);
 }
 
 .event-bar .pill {
@@ -3507,6 +3658,15 @@ a:hover {
   .hero {
     grid-template-columns: minmax(0, 1fr);
     gap: 1.25rem;
+  }
+
+  /* The review's header and its two tables stack in the same order as they
+     read on a wide screen. */
+  .hero--review {
+    grid-template-areas:
+      'head'
+      'main'
+      'schedule';
   }
 
   .event-bar__meta,

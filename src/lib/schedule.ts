@@ -101,6 +101,59 @@ export function findFeaturedEvent(races: Race[], today: string = TODAY): Feature
   )
 }
 
+export type SeasonPhase = 'live' | 'upcoming' | 'review'
+
+/**
+ * Which face the landing page wears: a race weekend (`live`), a season still
+ * running (`upcoming`), or the review that follows the last round.
+ *
+ * Keys off the calendar's edges only, never the gap to the next race: a
+ * generic "nothing this fortnight" rule would swap the hero for a review
+ * during the August shutdown. A cancelled round is not an edge, so the
+ * season closes with the last round that actually ran.
+ */
+export function seasonPhase(races: Race[], today: string = TODAY): SeasonPhase {
+  const edges = seasonEdges(races)
+  if (!edges) return 'upcoming'
+
+  const live = races.some((race) => {
+    if (race.is_cancelled) return false
+    const window = eventWindow(race)
+    return window.start <= today && today <= window.end
+  })
+  if (live) return 'live'
+
+  if (today < edges.first || today > edges.last) return 'review'
+  return 'upcoming'
+}
+
+/**
+ * The year a review hero should summarise. `/current/races` is unpinned, so
+ * once jolpica resolves "current" to a season whose first round is still
+ * ahead, the season that just finished is the previous year.
+ */
+export function reviewSeason(races: Race[], season: string, today: string = TODAY): string {
+  const edges = seasonEdges(races)
+  if (!edges || today >= edges.first) return season
+  if (!/^\d{4}$/.test(season)) return season
+  return String(Number(season) - 1)
+}
+
+/** First and last local day of the championship, ignoring cancelled rounds. */
+function seasonEdges(races: Race[]): { first: string; last: string } | null {
+  let first: string | null = null
+  let last: string | null = null
+
+  for (const race of races) {
+    if (race.is_cancelled) continue
+    const window = eventWindow(race)
+    if (first === null || window.start < first) first = window.start
+    if (last === null || window.end > last) last = window.end
+  }
+
+  return first === null || last === null ? null : { first, last }
+}
+
 function daysBetween(from: string, to: string): number {
   const millis = Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)
   return Math.round(millis / 86_400_000)

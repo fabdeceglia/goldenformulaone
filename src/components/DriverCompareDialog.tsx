@@ -11,6 +11,8 @@ interface DriverCompareDialogProps {
   season: string
   /** The standings rows, which are also the picker's driver list. */
   standings: readonly DriverStanding[]
+  /** Driver ids picked when the dialog opens; defaults to the top two. */
+  initial?: readonly string[]
   onClose: () => void
 }
 
@@ -49,7 +51,12 @@ const ROWS: readonly CompareRow<DriverCompareStat>[] = [
 ]
 
 /** The drivers' radar: wins, poles, the team-mate record, fastest laps, finishes. */
-export function DriverCompareDialog({ season, standings, onClose }: DriverCompareDialogProps) {
+export function DriverCompareDialog({
+  season,
+  standings,
+  initial,
+  onClose,
+}: DriverCompareDialogProps) {
   const teamOf = new Map(
     standings.map((standing) => [
       standing.Driver.driverId,
@@ -74,7 +81,7 @@ export function DriverCompareDialog({ season, standings, onClose }: DriverCompar
           ink: readableInk(livery),
         }
       })}
-      initial={standings.slice(0, 2).map((standing) => standing.Driver.driverId)}
+      initial={initial ?? standings.slice(0, 2).map((standing) => standing.Driver.driverId)}
       axes={COMPARE_AXES}
       rows={ROWS}
       idOf={(stat) => stat.driverId}

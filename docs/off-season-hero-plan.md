@@ -1,6 +1,6 @@
 # Off-Season Hero — Feature Plan
 
-> Status: **planning**. No implementation yet.
+> Status: **implemented** (2026-11-27). See `README.md` §The featured event.
 > Owner: Fabrizio · Created: 2026-11-17
 > Folder note: `docs/` sits outside the Vite build (the build only bundles
 > `index.html` + `src/` and copies `public/`), so this document is version-controlled
@@ -101,7 +101,8 @@ known limitation as the featured round, documented at `README.md:557-560`. Not w
 fixing here; the review copy must simply not imply real-time precision.
 
 `seasonPhase` takes `today` explicitly, like the rest of the module, so `?now=` works
-for preview: **`?now=2026-12-05T00:00:00Z`** renders the whole off-season state in dev.
+for preview: **`?now=2026-12-10T00:00:00Z`** renders the whole off-season state in dev
+(the finale weekend itself is 4–6 December, so it still shows the live race hero).
 That is the QA story for this feature.
 
 ---
@@ -216,27 +217,23 @@ Ordered row:
 
 | CTA | Action | Cost |
 | --- | --- | --- |
-| **Compare drivers** (primary) | `changeTab('drivers')` | none |
-| **Compare teams** | `changeTab('constructors')` | none |
+| **Compare drivers** (primary) | opens `DriverCompareDialog` seeded with the top three | the dialog's usual per-driver fetches |
+| **Compare teams** | opens `ConstructorCompareDialog` seeded with the top three | the dialog's usual per-team fetches |
 | **Final race** | `openRace(lastRound.round)` → Chequered Flag tab | none (existing state path) |
 
 `SeasonView.openRace(round, session?)` (`SeasonView.tsx:62-66`) already sets
 `requestedRound`/`requestedSession` and `tab='results'`; the review hero gets the same
 `onOpenRace`-style prop the featured hero uses via `Home`.
 
-**Why a tab switch is enough for v1:** `DriverCompareDialog.tsx:77` and
-`ConstructorCompareDialog.tsx:72` both hardcode `initial={standings.slice(0, 2)}`, and
-standings are position-sorted — so the dialog already opens on **champion vs
-runner-up**, which is exactly the comparison the hero is advertising. One extra click,
-no plumbing.
+**Implemented (phase 2):** the hero mounts both dialogs itself, so the hand-off is one
+click and lands on the podium it is advertising. `DriverCompareDialog` and
+`ConstructorCompareDialog` now accept an optional `initial` id list (defaulting to the top
+two) and `SeasonReview` passes the top three. The dialogs already own their loading and
+selection state, so no open-state has to be lifted out of the standings sections. The hero
+already holds the two standings arrays, so the only new cost is the comparison fetches the
+dialog makes anyway — the same ones the tab's button triggers.
 
-**Deferred (phase 2):** a one-click, hero-seeded dialog needs `initialIds?: readonly
-string[]` on both wrappers **and** lifted open-state (or a second mount point in
-`SeasonView`) — `compareOpen` currently lives inside `DriverStandings` /
-`ConstructorStandings`, and the wrappers require `standings` as a required prop. There
-is no router or deep-link support anywhere, so any hero→dialog link is a state change,
-not a URL. Only worth it if we want hero-side selection (click a podium row → compare
-against the champion).
+There is no router or deep-link support anywhere, so this remains a state change, not a URL.
 
 ---
 
@@ -296,7 +293,8 @@ Therefore:
   and the compact bar.
 - Driver and constructor podiums from the two standings endpoints, livery colours.
 - Free derived stats: rounds, distinct winners, P1–P2 gap.
-- Three CTAs (§7), including the existing results path for the final race.
+- Three CTAs (§7), including the hero-seeded comparison dialogs and the existing results
+  path for the final race.
 - `?now=` preview of the off-season state.
 - CSS in the existing hero idiom; no new tokens.
 
@@ -304,7 +302,6 @@ Therefore:
 
 - Per-entity season stats (podiums, poles, fastest laps, averages) — D3.
 - Any "champion clinched" computation or copy.
-- Hero-seeded compare dialogs (`initialIds` + lifted modal state) — deferred, phase 2.
 - Per-round recap, race-by-race timeline, season highlights carousel.
 - URL/query deep links (the app has none; adding them is its own decision).
 - The pre-season testing hero itself (separate plan).
@@ -320,7 +317,7 @@ Therefore:
 | 2 | `SeasonReview` component (podiums, CTAs, footer line) | `src/components/SeasonReview.tsx` (new) |
 | 3 | Mode selection + bar variant | `src/components/Home.tsx`, `SeasonView.tsx`, `FeaturedEvent.tsx` |
 | 4 | Styles in the hero idiom | `src/index.css` |
-| 5 | Verify with the season clock | `?now=2026-12-05T00:00:00Z`, plus a `?now=` just after the last race |
+| 5 | Verify with the season clock | `?now=2026-12-10T00:00:00Z`, plus a `?now=` just after the last race |
 
 Tests worth having (pure module, no DOM):
 

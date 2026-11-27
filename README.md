@@ -524,8 +524,9 @@ The **Pit Wall** shows a panel for the event that matters right now. Its logic l
    when today is the race date, otherwise **Race weekend**.
 3. Otherwise the next race whose window has not started yet is featured, labelled
    **Next up** with a countdown.
-4. Once the season is finished, the final round is shown as the **Season finale** so the
-   layout stays consistent.
+4. Once the season is finished, the landing page switches to a **season review** of the year
+   that just ended (see below). The final round is still what `findFeaturedEvent` returns, so
+   the calendar keeps its highlight.
 
 The featured race is also highlighted in the calendar table.
 
@@ -544,7 +545,7 @@ Worked example, 2026 season — Singapore runs 9–11 Oct and the USA 23–25 Oc
 | 10 Oct 2026 | Singapore Grand Prix (`live`) |
 | 11 Oct 2026 | Singapore Grand Prix (`raceDay`) |
 | 17 Oct 2026 | United States Grand Prix (`upcoming`, in 6 days) |
-| 7 Dec 2026 | Abu Dhabi Grand Prix (`final`) |
+| 7 Dec 2026 | 2026 season review |
 
 The date-only window decides **which** round is featured; the clock decides what the panel
 says about the moment. `weekendProgress` walks the same weekend schedule and compares each
@@ -566,6 +567,36 @@ generous so a red flag or a safety car does not make a live session look finishe
 The live-session marker and the finished-session chip use `useNow`, so they keep up for
 the length of a browsing session; a page opened across midnight would need a reload to re-pick
 the featured round.
+
+### The off-season review
+
+Once the last weekend is over, the hero becomes a review of the season that just ended.
+`seasonPhase` in `src/lib/schedule.ts` keys off the calendar's **edges only**: `live` inside
+a weekend, `review` before the first round or after the last, and `upcoming` in between. That
+is deliberate — a "nothing within a fortnight" rule would turn the August shutdown into an
+off-season.
+
+`SeasonReview` makes two standings calls for the reviewed year and shows the drivers' and
+constructors' top three with their livery colours, plus the free stats the rows already carry:
+round count, distinct race winners and the P1–P2 points margin. It only names a champion when
+the standings cover every round (`standingsRound === rounds`); a lagging table gets the neutral
+`2026 season complete` title and `standings after round N`. There is no clinch calculation
+anywhere in the app, and the review does not invent one.
+
+The hero's **Compare drivers** and **Compare teams** actions open the shared comparison
+dialogs directly, seeded with the top three from each table (the dialogs allow up to four).
+The dialogs are mounted by the hero itself, so the hand-off is one click and does not depend
+on the standings sections being visited first.
+
+`/current/races` is unpinned, so jolpica may roll over to next season's calendar before its
+first round. `reviewSeason` then summarises the previous year, and the standings sections
+follow it, so the comparison dialogs still open on the season that was. The round count and
+**Final race** action are dropped in that case, because the reviewed calendar is no longer
+loaded. The other five sections carry a compact `2026 season review` bar instead of the
+finished final round.
+
+Preview the whole state in development with `?now=2026-12-10T00:00:00Z` (the Abu Dhabi
+finale runs 4–6 December, so anything inside that weekend still shows the race hero).
 
 ## News
 
