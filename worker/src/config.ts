@@ -57,6 +57,8 @@ export const ERROR_RETRY_MS = 5 * 60_000
 export const HEARTBEAT_MS = 10 * 60_000
 
 export const CALENDAR_TTL_MS = 12 * 60 * 60_000
+/** Standings only move after a session, so a short TTL is enough. */
+export const STANDINGS_TTL_MS = 5 * 60_000
 export const ROUNDS_TTL_MS = 12 * 60 * 60_000
 export const OPENF1_SESSIONS_TTL_MS = 6 * 60 * 60_000
 export const DRIVERS_TTL_MS = 24 * 60 * 60_000

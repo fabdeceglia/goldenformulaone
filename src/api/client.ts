@@ -15,8 +15,35 @@ import type {
  */
 const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? '/ergast/f1'
 
+/**
+ * Standings are read through the results Worker, which keeps the last good
+ * table in KV and serves it while jolpica is down. Set `VITE_STANDINGS_BASE`
+ * only if the Worker is called directly instead of through `/api`.
+ */
+const STANDINGS_BASE =
+  (import.meta.env.VITE_STANDINGS_BASE as string | undefined) ?? '/api/standings'
+
 async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
   return (await getJson(`${API_BASE}${path}`, { signal })) as T
+}
+
+/**
+ * The cached table first, jolpica directly only when the Worker is not there
+ * (plain `npm run dev` without `worker:dev`). The Worker retries upstream
+ * itself, so a failed attempt is not retried again here.
+ */
+async function standings<T>(
+  season: string,
+  table: 'drivers' | 'constructors',
+  signal: AbortSignal,
+): Promise<T> {
+  try {
+    return (await getJson(`${STANDINGS_BASE}/${season}/${table}`, { signal, retries: 0 })) as T
+  } catch (cause) {
+    if (signal.aborted) throw cause
+    const path = table === 'drivers' ? 'driverstandings' : 'constructorstandings'
+    return get<T>(`/${season}/${path}/?limit=100`, signal)
+  }
 }
 
 export const api = {
@@ -24,10 +51,10 @@ export const api = {
   currentRaces: (signal: AbortSignal) => get<RacesResponse>('/current/races/?limit=100', signal),
 
   driverStandings: (season: string, signal: AbortSignal) =>
-    get<DriverStandingsResponse>(`/${season}/driverstandings/?limit=100`, signal),
+    standings<DriverStandingsResponse>(season, 'drivers', signal),
 
   constructorStandings: (season: string, signal: AbortSignal) =>
-    get<ConstructorStandingsResponse>(`/${season}/constructorstandings/?limit=100`, signal),
+    standings<ConstructorStandingsResponse>(season, 'constructors', signal),
 
   /*
    * A driver's season is at most 24 races, so every per-driver endpoint fits in

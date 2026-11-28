@@ -319,3 +319,150 @@ describe('status heartbeat', () => {
     expect(kv.puts).toBe(0)
   })
 })
+
+describe('standings endpoint', () => {
+  it('serves cached standings and marks them as stale when upstream fails', async () => {
+    const kv = new FakeKV()
+    const now = Date.now()
+    const payload = {
+      MRData: {
+        StandingsTable: {
+          season: '2026',
+          round: '21',
+          StandingsLists: [
+            {
+              DriverStandings: [
+                {
+                  position: '1',
+                  positionText: '1',
+                  points: '402',
+                  wins: '9',
+                  Driver: {
+                    driverId: 'antonelli',
+                    permanentNumber: '12',
+                    code: 'ANT',
+                    url: 'https://en.wikipedia.org/wiki/Andrea_Kimi_Antonelli',
+                    givenName: 'Andrea Kimi',
+                    familyName: 'Antonelli',
+                    dateOfBirth: '2006-08-25',
+                    nationality: 'Italian',
+                  },
+                  Constructors: [
+                    {
+                      constructorId: 'mercedes',
+                      url: 'https://en.wikipedia.org/wiki/Mercedes-Benz_in_Formula_One',
+                      name: 'Mercedes',
+                      nationality: 'German',
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      },
+    }
+    // Cache is older than STANDINGS_TTL_MS (5 min) so loadStandings will try upstream
+    kv.seed(keys.standings('2026', 'drivers'), { savedAt: now - 10 * 60_000, data: payload })
+
+    // Upstream is down; the cached copy should be served with stale=true
+    const fetchSpy = vi.fn(() => Promise.reject(new Error('502')))
+    vi.stubGlobal('fetch', fetchSpy)
+
+    const response = await worker.fetch(
+      new Request('https://worker.test/api/standings/2026/drivers'),
+      makeEnv(kv),
+      { waitUntil: () => undefined } as unknown as ExecutionContext,
+    )
+
+    expect(response.status).toBe(200)
+    const body = (await response.json()) as typeof payload
+    expect(body.MRData.StandingsTable.StandingsLists[0].DriverStandings[0].Driver.driverId).toBe(
+      'antonelli',
+    )
+    expect(response.headers.get('x-standings-stale')).toBe('1')
+    expect(fetchSpy).toHaveBeenCalled()
+  })
+
+  it('returns 502 when there is no cached data and upstream fails', async () => {
+    const kv = new FakeKV()
+    const fetchSpy = vi.fn(() => Promise.reject(new Error('502')))
+    vi.stubGlobal('fetch', fetchSpy)
+
+    const response = await worker.fetch(
+      new Request('https://worker.test/api/standings/2026/drivers'),
+      makeEnv(kv),
+      { waitUntil: () => undefined } as unknown as ExecutionContext,
+    )
+
+    expect(response.status).toBe(502)
+    const body = (await response.json()) as { error: string }
+    expect(body.error).toBe('Standings are unavailable')
+  })
+
+  it('validates season parameter', async () => {
+    const kv = new FakeKV()
+    const response = await worker.fetch(
+      new Request('https://worker.test/api/standings/not-a-year/drivers'),
+      makeEnv(kv),
+      { waitUntil: () => undefined } as unknown as ExecutionContext,
+    )
+    expect(response.status).toBe(400)
+    const body = (await response.json()) as { error: string }
+    expect(body.error).toBe('Invalid season')
+  })
+
+  it('validates table parameter', async () => {
+    const kv = new FakeKV()
+    const response = await worker.fetch(
+      new Request('https://worker.test/api/standings/2026/invalid'),
+      makeEnv(kv),
+      { waitUntil: () => undefined } as unknown as ExecutionContext,
+    )
+    expect(response.status).toBe(400)
+    const body = (await response.json()) as { error: string }
+    expect(body.error).toBe('Invalid table')
+  })
+})
+
+describe('standings cron refresh', () => {
+  it('writes both tables to KV when upstream succeeds', async () => {
+    const kv = new FakeKV()
+    const now = Date.now()
+    const payload = {
+      MRData: {
+        StandingsTable: {
+          season: '2026',
+          round: '21',
+          StandingsLists: [{ DriverStandings: [] }],
+        },
+      },
+    }
+    const fetchSpy = vi.fn(() => Promise.resolve(json(payload)))
+    vi.stubGlobal('fetch', fetchSpy)
+
+    const { refreshStandingsCron } = await import('../src/standings')
+    const env = makeEnv(kv)
+    const updated = await refreshStandingsCron(env, '2026', now)
+
+    expect(updated).toBe(true)
+    expect(fetchSpy).toHaveBeenCalledTimes(2)
+    expect(kv.store.has('meta:standings:2026:drivers')).toBe(true)
+    expect(kv.store.has('meta:standings:2026:constructors')).toBe(true)
+  })
+
+  it('returns false when both upstream calls fail', async () => {
+    const kv = new FakeKV()
+    const now = Date.now()
+    const fetchSpy = vi.fn(() => Promise.reject(new Error('502')))
+    vi.stubGlobal('fetch', fetchSpy)
+
+    const { refreshStandingsCron } = await import('../src/standings')
+    const env = makeEnv(kv)
+    const updated = await refreshStandingsCron(env, '2026', now)
+
+    expect(updated).toBe(false)
+    expect(fetchSpy).toHaveBeenCalledTimes(2)
+    expect(kv.store.has('meta:standings:2026:drivers')).toBe(false)
+  })
+})

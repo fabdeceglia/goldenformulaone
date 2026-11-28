@@ -13,6 +13,7 @@ export const keys = {
   rounds: (season: string) => `meta:rounds:${season}`,
   openf1Sessions: (season: string) => `meta:openf1:sessions:${season}`,
   drivers: (season: string) => `meta:drivers:${season}`,
+  standings: (season: string, table: string) => `meta:standings:${season}:${table}`,
   status: 'meta:status',
   result: (season: string, round: string, code: string) => `result:${season}:${round}:${code}`,
 } as const

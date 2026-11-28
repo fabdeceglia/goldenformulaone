@@ -130,11 +130,38 @@ export async function fetchExpectedDrivers(
   }
 }
 
+export type StandingsTable = 'drivers' | 'constructors'
+
+/** The raw Ergast body, passed to the browser unchanged. */
+export interface StandingsPayload {
+  MRData?: {
+    StandingsTable?: {
+      season?: string
+      round?: string
+      StandingsLists?: unknown[]
+    }
+  }
+}
+
+export async function fetchStandings(
+  season: string,
+  table: StandingsTable,
+  env: Env,
+  options: SourceOptions,
+): Promise<StandingsPayload> {
+  const path = table === 'drivers' ? 'driverstandings' : 'constructorstandings'
+  return fetchViaRelay<StandingsPayload>(
+    `${base(env)}/ergast/f1/${encodeURIComponent(season)}/${path}/?limit=100`,
+    env.JOLPICA_RELAY,
+    { headers: headers(env) },
+    options,
+  )
+}
+
 export interface JolpicaSessionResult {
   check: SourceCheck
   session: AlphaSessionResults | null
 }
-
 export async function fetchSessionResult(
   roundId: string | null,
   code: SessionCode,

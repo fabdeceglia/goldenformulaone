@@ -6,6 +6,10 @@
       "destination": "https://boxthislap-results.fabrizio-dec90.workers.dev/api/results/:path*"
     },
     {
+      "source": "/api/standings/:path*",
+      "destination": "https://boxthislap-results.fabrizio-dec90.workers.dev/api/standings/:path*"
+    },
+    {
       "source": "/api/status",
       "destination": "https://boxthislap-results.fabrizio-dec90.workers.dev/api/status"
     },

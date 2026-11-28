@@ -10,6 +10,8 @@ import { readResult, readStatus, writeStatus } from './cache'
 import { ON_DEMAND_DEADLINE_MS, ON_DEMAND_STALE_MS, type Env } from './config'
 import { createRefreshContext, refreshDueSessions, refreshSession } from './results'
 import { findRace, type SessionTarget } from './schedule'
+import { loadStandings, refreshStandingsCron } from './standings'
+import type { StandingsTable } from './sources/jolpica'
 import { sessionWindows } from '../../src/shared/schedule'
 
 /**
@@ -17,6 +19,7 @@ import { sessionWindows } from '../../src/shared/schedule'
  *
  * Routes:
  *   GET /api/results/{season}/{round}/{code}
+ *   GET /api/standings/{season}/{drivers|constructors}
  *   GET /api/status
  *   GET /health
  *
@@ -105,6 +108,50 @@ function validParams(params: { season: string; round: string; code: string }): b
     round >= 1 &&
     isSessionCode(params.code)
   )
+}
+
+function parseStandingsPath(pathname: string): { season: string; table: string } | null {
+  const match = /^\/api\/standings\/([^/]+)\/([^/]+)\/?$/.exec(pathname)
+  if (!match) return null
+
+  try {
+    return {
+      season: decodeURIComponent(match[1]),
+      table: decodeURIComponent(match[2]),
+    }
+  } catch {
+    return null
+  }
+}
+
+async function handleStandings(env: Env, season: string, table: string): Promise<Response> {
+  if (table !== 'drivers' && table !== 'constructors') {
+    return json({ error: 'Invalid table' }, 400)
+  }
+  const year = Number(season)
+  if (!/^\d{4}$/.test(season) || year < 1950 || year > 2100) {
+    return json({ error: 'Invalid season' }, 400)
+  }
+
+  try {
+    const result = await loadStandings(env, season, table as StandingsTable, Date.now())
+    return json(result.data, 200, {
+      // The Worker owns staleness; the browser must not add a second cache.
+      'cache-control': 'no-store',
+      'x-standings-stale': result.stale ? '1' : '0',
+      'x-standings-saved-at': iso(result.savedAt),
+    })
+  } catch (cause) {
+    console.error(
+      JSON.stringify({
+        event: 'standings.error',
+        season,
+        table,
+        error: cause instanceof Error ? cause.message : String(cause),
+      }),
+    )
+    return json({ error: 'Standings are unavailable' }, 502)
+  }
 }
 
 function buildTarget(
@@ -275,6 +322,14 @@ export default {
       return handleResults(request, env, ctx, params)
     }
 
+    const standings = parseStandingsPath(url.pathname)
+    if (standings) {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return json({ error: 'Method not allowed' }, 405)
+      }
+      return handleStandings(env, standings.season, standings.table)
+    }
+
     return json({ error: 'Not found' }, 404)
   },
 
@@ -331,6 +386,13 @@ export default {
 
       if (batch.errors.length > 0) {
         console.error(JSON.stringify({ event: 'cron.session.errors', errors: batch.errors }))
+      }
+
+      // Refresh standings for any season that had a session change.
+      // This keeps the tables fresh before any browser asks.
+      const seasonsWithChanges = new Set(batch.results.map((r) => r.season))
+      for (const season of seasonsWithChanges) {
+        await refreshStandingsCron(env, season, now).catch(() => undefined)
       }
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : String(cause)
