@@ -845,9 +845,13 @@ a:hover {
 }
 
 .plate {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'slot badge name detail'
+    'slot badge team detail';
   align-items: center;
-  gap: 0.5rem;
+  column-gap: 0.5rem;
   min-width: 0;
   padding: 0.42rem 0.6rem;
   border: 1px solid var(--line);
@@ -862,6 +866,7 @@ a:hover {
 }
 
 .plate__slot {
+  grid-area: slot;
   flex: none;
   /* Wide enough for "P21", so the badges stay on one rail. */
   width: 2.4em;
@@ -878,6 +883,7 @@ a:hover {
 
 /* The car number, in the livery colour — the mark the game puts on a plate. */
 .plate__badge {
+  grid-area: badge;
   flex: none;
   display: inline-grid;
   place-items: center;
@@ -890,14 +896,15 @@ a:hover {
   font-variant-numeric: tabular-nums;
 }
 
-.plate__body {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-width: 0;
+/* The team and the timing are one block on a phone but two separate columns on
+   a desktop plate, so the wrapper is dissolved there and its children take the
+   grid areas themselves. */
+.plate__meta {
+  display: contents;
 }
 
 .plate__name {
+  grid-area: name;
   overflow: hidden;
   font-size: 0.85rem;
   font-weight: 600;
@@ -907,6 +914,7 @@ a:hover {
 }
 
 .plate__team {
+  grid-area: team;
   overflow: hidden;
   color: var(--ink-muted);
   font-size: 0.66rem;
@@ -917,6 +925,7 @@ a:hover {
 }
 
 .plate__detail {
+  grid-area: detail;
   display: flex;
   flex: none;
   align-items: center;
@@ -3816,16 +3825,76 @@ a:hover {
     padding-right: 0.7rem;
   }
 
-  /* A phone has no room for two interlocking columns, so the grid flattens to a
-     single ordered column — which is the order the list already reads in. */
-  .grid,
-  .grid--start {
-    grid-template-columns: minmax(0, 1fr);
-    padding-bottom: 0;
+  /* A desktop plate is one line: slot, number, name over team, timing. A phone
+     column is half that, so the plate takes a second line instead — the name
+     keeps the top row, the team and the timing share the bottom one. The list
+     ends up about half its old height without dropping a value, and the surname
+     is what a reader needs beside a number and a livery colour, so the given
+     name leaves the screen and stays in the accessibility tree. */
+  .grid-view {
+    padding-left: 0.8rem;
+    padding-right: 0.8rem;
   }
 
-  .grid--start > .plate:nth-child(even) {
-    transform: none;
+  .grid,
+  .grid--start {
+    gap: 0.45rem 0.5rem;
+  }
+
+  .plate {
+    grid-template-columns: auto auto minmax(0, 1fr);
+    grid-template-areas:
+      'slot badge name'
+      'meta meta meta';
+    row-gap: 0.12rem;
+    column-gap: 0.35rem;
+    padding: 0.26rem 0.45rem;
+  }
+
+  .plate__meta {
+    grid-area: meta;
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-width: 0;
+  }
+
+  .plate__slot {
+    width: 2.1em;
+    font-size: 0.64rem;
+  }
+
+  .plate__badge {
+    width: 1.5rem;
+    height: 1.5rem;
+    font-size: 0.72rem;
+  }
+
+  .plate__name,
+  .plate__team {
+    line-height: 1.2;
+  }
+
+  .plate__team {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .plate__detail {
+    margin-left: auto;
+    gap: 0.35rem;
+  }
+
+  .plate__given {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
   }
 
   /* A phone stacks the hero above the news, and the tab bar runs to three rows,

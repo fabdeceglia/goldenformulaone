@@ -15,8 +15,9 @@ import type { GridEntry } from '../lib/grid'
  *
  * The two columns are not two lists. The classification stays in one ordered
  * list, in grid order, and CSS drops every second plate half a row, so the
- * reading order is the grid order and the phone layout can flatten to a
- * single column without any of it being restyled.
+ * reading order is the grid order. A phone keeps both columns but gives the
+ * plate a second line — the team and the timing move under the name — because a
+ * desktop plate is too wide to halve; see `.plate` in index.css.
  */
 export function StartingGridView({ session }: { session: AlphaSessionResults }) {
   const { grid, unclassified, segments, applied } = gridRows(session)
@@ -94,28 +95,29 @@ function Plate({ row, segments, slot, pole = false }: PlateProps) {
       >
         {number}
       </span>
-      <span className="plate__body">
-        <span className="plate__name">
-          {driver.given_name} {driver.family_name}
-        </span>
-        <span className="plate__team">{team?.name ?? '—'}</span>
+      <span className="plate__name">
+        <span className="plate__given">{driver.given_name} </span>
+        {driver.family_name}
       </span>
-      <span className="plate__detail">
-        {segments.length > 0 && (
-          <span className="plate__dots" aria-hidden="true">
-            {row.segments.map((set, index) => (
-              <i key={segments[index]} className={`plate__dot${set ? ' is-set' : ''}`} />
-            ))}
-          </span>
-        )}
-        {delta !== null && delta !== 0 && (
-          <Move delta={delta} qualified={entry.position} slot={slot} />
-        )}
-        {missed.length > 0 && <span className="sr-only">No time in {missed.join(', ')}</span>}
-        {reference && (
-          <span className={`plate__gap${poleTime ? ' plate__gap--pole' : ''}`}>{reference}</span>
-        )}
-        {noTime && <span className="plate__gap">NC</span>}
+      <span className="plate__meta">
+        <span className="plate__team">{team?.name ?? '—'}</span>
+        <span className="plate__detail">
+          {segments.length > 0 && (
+            <span className="plate__dots" aria-hidden="true">
+              {row.segments.map((set, index) => (
+                <i key={segments[index]} className={`plate__dot${set ? ' is-set' : ''}`} />
+              ))}
+            </span>
+          )}
+          {delta !== null && delta !== 0 && (
+            <Move delta={delta} qualified={entry.position} slot={slot} />
+          )}
+          {missed.length > 0 && <span className="sr-only">No time in {missed.join(', ')}</span>}
+          {reference && (
+            <span className={`plate__gap${poleTime ? ' plate__gap--pole' : ''}`}>{reference}</span>
+          )}
+          {noTime && <span className="plate__gap">NC</span>}
+        </span>
       </span>
     </li>
   )
