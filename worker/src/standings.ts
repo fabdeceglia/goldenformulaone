@@ -25,6 +25,15 @@ function isStandingsPayload(value: unknown): value is StandingsPayload {
   return Array.isArray(lists)
 }
 
+/**
+ * Jolpica returns the same body until a session is classified, so an identical
+ * refresh must not consume a KV write. The payload is small and comes from one
+ * endpoint, which makes a plain JSON compare enough.
+ */
+function samePayload(left: StandingsPayload, right: StandingsPayload): boolean {
+  return JSON.stringify(left) === JSON.stringify(right)
+}
+
 export async function loadStandings(
   env: Env,
   season: string,
@@ -42,6 +51,9 @@ export async function loadStandings(
   try {
     const data = await fetchStandings(season, table, env, { now })
     if (!isStandingsPayload(data)) throw new Error('Malformed standings payload')
+    if (previous && samePayload(previous.data, data)) {
+      return { data, savedAt: previous.savedAt, stale: false }
+    }
     await writeMeta(env, key, data, now)
     return { data, savedAt: now, stale: false }
   } catch (cause) {
@@ -51,8 +63,10 @@ export async function loadStandings(
 }
 
 /**
- * Proactive refresh for the cron. Fetches both tables and writes to KV
- * regardless of TTL. Returns true if at least one table was updated.
+ * Proactive refresh for the cron. It only runs when a session has just been
+ * classified, and it only writes a table that actually changed: the old
+ * unconditional pair of writes ran on every tick that refreshed any session,
+ * which a two-minute cron turned into well over 1,000 writes a day.
  */
 export async function refreshStandingsCron(
   env: Env,
@@ -61,12 +75,15 @@ export async function refreshStandingsCron(
 ): Promise<boolean> {
   let updated = false
   for (const table of ['drivers', 'constructors'] as const) {
+    const key = keys.standings(season, table)
     try {
       const data = await fetchStandings(season, table, env, { now })
-      if (isStandingsPayload(data)) {
-        await writeMeta(env, keys.standings(season, table), data, now)
-        updated = true
-      }
+      if (!isStandingsPayload(data)) continue
+      const cached = await readMeta<StandingsPayload>(env, key)
+      const previous = cached && isStandingsPayload(cached.data) ? cached.data : null
+      if (previous && samePayload(previous, data)) continue
+      await writeMeta(env, key, data, now)
+      updated = true
     } catch {
       // Cron must not fail if one table errors; the on-demand path retries.
       console.error(

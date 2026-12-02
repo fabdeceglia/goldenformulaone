@@ -145,11 +145,15 @@ times the free limit. The persisted `CachedResult` therefore changes only when:
 
 - the result state or the displayed classification changes;
 - a source transitions between `ready`, `empty`, `locked` and `error`;
-- a final result is rechecked and the classification actually differs.
+- a final result is rechecked and the classification actually differs;
+- a standings table changes (an identical jolpica body is not rewritten).
 
 Volatile "last checked" information belongs in logs or in a single `meta:status` blob,
-not in every `result:` key. The heartbeat is one key every 10 minutes (144 writes/day);
-do not also write a per-session status key every tick.
+not in every `result:` key. `nextAttemptAt` is pacing, not content: it is not part of the
+write signature, so a provisional session that keeps the same classification costs no KV
+write while the cron keeps polling it. The heartbeat is one key every 10 minutes (144
+writes/day); do not also write a per-session status key every tick. The cron only warms
+the standings of a season whose session just became `final`, never on every tick.
 
 **Upstream budgets.** jolpica allows **4 requests/second burst and 500 requests/hour**
 sustained for unauthenticated clients. Seven pending sessions polled every 2 minutes is
@@ -536,10 +540,12 @@ the visitor's timezone is a presentation concern only.
 penalties, fastest-lap corrections), so a cached final result must be rechecked:
 
 - set `recheckAt` when a result becomes final: first at +1 hour, then +6 hours, +24 hours
-  and +72 hours; if an existing final has no `recheckAt`, treat it as due once;
+  and +72 hours;
 - on each recheck, fetch jolpica, compare a hash of the classification (positions, status,
   points and components) and write only when it changed;
-- after the last recheck, leave the final result in KV and stop polling;
+- after the last recheck `recheckAt` becomes null and the cron stops polling; an on-demand
+  view can still revalidate an old final (see `isFresh`), but the cron must not re-arm it
+  from the non-persisted `checkedAt` on every tick;
 - if a recheck fails or returns an incomplete payload, keep the final result and push
   `recheckAt` forward (e.g. +1 hour) instead of retrying on every tick;
 - an on-demand request for a final result past `recheckAt` refreshes it in the background
@@ -1054,7 +1060,8 @@ Resolved by the implementation are marked; the rest stay open on purpose.
 3. Cron cadence and batch size: deployed with `*/2 * * * *` and a four-session cap; tune
    after the first weekend against the jolpica hourly budget.
 4. ~~How long to keep polling jolpica after a provisional result: 24h initially.~~ → 24h
-   on demand, 5-minute provisional rechecks while the session is inside the cron window.
+   on demand, provisional rechecks every cron tick while the session is inside the poll
+   window (the five-minute pacing is not persisted: that would cost a KV write per poll).
 5. Whether to add a protected manual refresh endpoint.
 6. Whether to move the results index behind the Worker in v1 or later; the tab list must
    fall back to the calendar either way.
@@ -1375,6 +1382,34 @@ Deviations from the original plan, and why:
 Result of the season audit (2026-10-29, rounds 1–18, 90 sessions): all `final` from
 jolpica, none empty. Short tables (20–21 rows) are genuine jolpica payloads where a
 driver set no time.
+
+### 19.1 Free-tier audit (2026-12-02)
+
+A "50% of the daily Workers KV free tier" email traced to writes rather than reads: the
+timing (500 of 1,000 writes) matches the steady 60 writes/hour the standings leak produced.
+Three paths were consuming the budget well before the weekend was over:
+
+- `nextAttemptAt` was part of `resultSignature`, so a provisional session that kept the
+  same classification still rewrote its key on every five-minute poll (up to 288 writes
+  per session per day). It is now ignored; pacing uses the cron cadence instead.
+- the cron warmed both standings tables on every tick that refreshed _any_ session, and
+  `refreshStandingsCron` wrote unconditionally: up to 1,440 writes/day while a practice
+  session stayed non-final, and more once an old final re-armed itself every tick. Warm
+  only on a transition to `final`, and skip an identical payload.
+- a `final` whose `recheckAt` had been cleared used the non-persisted `checkedAt` to
+  decide it was due "once a day", which never expired. It is now skipped by the cron.
+
+Two read paths were trimmed at the same time, since the alert does not name the metric:
+
+- `dueSessions` now hands the value it already read to `refreshSession`, so a tick reads
+  a session once instead of twice;
+- `writeResultIfNewer` returns without the guard read when the candidate matches the copy
+  the caller just read (the common provisional poll).
+
+Expected steady state after the change: ~150–300 writes/day (heartbeat 144 + real result
+and standings changes) and roughly 7–10 KV reads per cron tick (~5–7k/day), with the
+2-minute cron still running. Use the KV metrics in the dashboard to confirm which daily
+counter the alert measured.
 
 ---
 

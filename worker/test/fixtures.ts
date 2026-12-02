@@ -115,9 +115,11 @@ export function makeCached(overrides: Partial<CachedResult> = {}): CachedResult 
 /** An in-memory stand-in for the KV binding, with write counting. */
 export class FakeKV {
   readonly store = new Map<string, string>()
+  gets = 0
   puts = 0
 
   async get(key: string, options?: { type?: string }): Promise<unknown> {
+    this.gets += 1
     const raw = this.store.get(key)
     if (raw === undefined) return null
     return options?.type === 'json' ? JSON.parse(raw) : raw

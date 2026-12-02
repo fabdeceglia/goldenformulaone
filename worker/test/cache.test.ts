@@ -55,6 +55,29 @@ describe('writeResultIfNewer', () => {
 
     expect(written.revision).toBe(4)
     expect(kv.puts).toBe(0)
+    // The caller's copy is already current, so the guard must not spend a read.
+    expect(kv.gets).toBe(0)
+  })
+
+  it('skips the KV write when only the next provisional poll moved', async () => {
+    const kv = new FakeKV()
+    const base = Date.parse('2026-10-23T18:45:00Z')
+    const cached = makeCached({
+      revision: 4,
+      nextAttemptAt: new Date(base + 5 * 60_000).toISOString(),
+    })
+    kv.seed(KEY, cached)
+
+    // Every provisional refresh pushes the next poll forward. That schedule is
+    // pacing only, so it must not rewrite the classification on every tick.
+    const same = makeCached({
+      revision: 4,
+      nextAttemptAt: new Date(base + 10 * 60_000).toISOString(),
+    })
+    const written = await writeResultIfNewer(envFor(kv), same, cached)
+
+    expect(written.revision).toBe(4)
+    expect(kv.puts).toBe(0)
   })
 
   it('does not replace a newer revision written by another isolate', async () => {
@@ -62,9 +85,14 @@ describe('writeResultIfNewer', () => {
     const current = makeCached({ revision: 9, state: 'final', complete: true })
     kv.seed(KEY, current)
 
-    // The caller thinks it is writing revision 4 based on a stale read.
+    // The caller built a different candidate from a stale read, so the guard
+    // must re-read and refuse its lower revision.
     const stale = makeCached({ revision: 3 })
-    const written = await writeResultIfNewer(envFor(kv), stale, stale)
+    const candidate = makeCached({
+      revision: 0,
+      session: makeSessionResults('FP1', 3),
+    })
+    const written = await writeResultIfNewer(envFor(kv), candidate, stale)
 
     expect(written.revision).toBe(9)
     expect(kv.puts).toBe(0)

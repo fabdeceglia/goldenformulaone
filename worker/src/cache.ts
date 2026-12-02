@@ -91,6 +91,17 @@ export async function writeResultIfNewer(
   candidate: CachedResult,
   previous: CachedResult | null,
 ): Promise<CachedResult> {
+  // The caller just read `previous` and nothing has changed, so there is
+  // nothing to write and no reason to re-read the key: this is the common
+  // provisional poll, and the extra GET doubled the reads of every tick.
+  if (previous && resultSignature(previous) === resultSignature(candidate)) {
+    return {
+      ...candidate,
+      v: RESULT_CACHE_VERSION,
+      revision: previous.revision,
+    }
+  }
+
   const revision = (previous?.revision ?? 0) + 1
   const current = await readResult(env, candidate.season, candidate.round, candidate.code)
   const effective = current ?? previous

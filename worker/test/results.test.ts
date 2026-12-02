@@ -423,6 +423,21 @@ describe('dueSessions', () => {
 
     expect(await dueSessions(ctx, now)).toEqual([])
 
+    // The last amendment check clears `recheckAt`. It must stay cleared: the
+    // durable `checkedAt` is old by design and used to re-arm the same final
+    // every tick once the candidate window opened.
+    kv.seed(
+      keys.result('2026', '18', 'FP1'),
+      makeCached({
+        state: 'final',
+        complete: true,
+        checkedAt: new Date(now - 30 * 60 * 60_000).toISOString(),
+        recheckAt: null,
+      }),
+    )
+
+    expect(await dueSessions(ctx, now)).toEqual([])
+
     kv.seed(
       keys.result('2026', '18', 'FP1'),
       makeCached({
@@ -433,7 +448,7 @@ describe('dueSessions', () => {
     )
 
     const due = await dueSessions(ctx, now)
-    expect(due.map((target) => target.code)).toEqual(['FP1'])
+    expect(due.map((item) => item.target.code)).toEqual(['FP1'])
   })
 
   it('ignores sessions that have not finished yet', async () => {
@@ -444,6 +459,6 @@ describe('dueSessions', () => {
     const ctx = makeContext(kv, [race], now)
 
     const due = await dueSessions(ctx, now)
-    expect(due.map((target) => target.code)).toEqual(['FP1'])
+    expect(due.map((item) => item.target.code)).toEqual(['FP1'])
   })
 })

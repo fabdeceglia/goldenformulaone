@@ -190,6 +190,38 @@ describe('scheduled handler', () => {
     expect(status.data.sessions.map((session) => session.code)).toContain('FP1')
   })
 
+  it('does not refresh standings for a provisional session', async () => {
+    const kv = new FakeKV()
+    const now = Date.parse('2026-10-23T18:50:00Z')
+    seedMetadata(kv, now)
+    // Two rows would already be "complete" for a two-driver season, so raise the
+    // expected count to keep this table genuinely provisional.
+    kv.seed(keys.drivers('2026'), { savedAt: now, data: 20 })
+
+    const urls: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: unknown) => {
+        const url = String(input)
+        urls.push(url)
+        // One of the two expected drivers: ready but not complete, so the
+        // session stays provisional instead of being classified.
+        return Promise.resolve(
+          url.includes('/f1/alpha/results/') ? json(makeSessionResults('FP1', 1)) : json([]),
+        )
+      }),
+    )
+
+    await worker.scheduled(
+      { scheduledTime: now, cron: '*/2 * * * *', noRetry: () => undefined },
+      makeEnv(kv),
+      {} as ExecutionContext,
+    )
+
+    expect(urls.some((url) => url.includes('driverstandings'))).toBe(false)
+    expect(kv.store.has(keys.standings('2026', 'drivers'))).toBe(false)
+  })
+
   it('leaves a final result alone until its recheck is due', async () => {
     const kv = new FakeKV()
     const now = Date.parse('2026-10-23T19:00:00Z')
@@ -449,6 +481,32 @@ describe('standings cron refresh', () => {
     expect(fetchSpy).toHaveBeenCalledTimes(2)
     expect(kv.store.has('meta:standings:2026:drivers')).toBe(true)
     expect(kv.store.has('meta:standings:2026:constructors')).toBe(true)
+  })
+
+  it('does not rewrite tables that did not change', async () => {
+    const kv = new FakeKV()
+    const now = Date.now()
+    const payload = {
+      MRData: {
+        StandingsTable: {
+          season: '2026',
+          round: '21',
+          StandingsLists: [{ DriverStandings: [] }],
+        },
+      },
+    }
+    kv.seed(keys.standings('2026', 'drivers'), { savedAt: now - 10 * 60_000, data: payload })
+    kv.seed(keys.standings('2026', 'constructors'), { savedAt: now - 10 * 60_000, data: payload })
+
+    const fetchSpy = vi.fn(() => Promise.resolve(json(payload)))
+    vi.stubGlobal('fetch', fetchSpy)
+
+    const { refreshStandingsCron } = await import('../src/standings')
+    const updated = await refreshStandingsCron(makeEnv(kv), '2026', now)
+
+    expect(updated).toBe(false)
+    expect(fetchSpy).toHaveBeenCalledTimes(2)
+    expect(kv.puts).toBe(0)
   })
 
   it('returns false when both upstream calls fail', async () => {

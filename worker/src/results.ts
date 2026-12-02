@@ -372,12 +372,20 @@ function finalRecheckCandidate(
 /**
  * Refresh one session: jolpica first, OpenF1 for every session when jolpica is
  * incomplete, then one guarded write that cannot downgrade a final result.
+ *
+ * `cached` is the value the caller already read (the cron peeks every session
+ * before it decides which ones are due). Passing it in keeps one KV read per
+ * session per tick instead of two; omit it to read from KV.
  */
 export async function refreshSession(
   target: SessionTarget,
   ctx: RefreshContext,
+  cachedInput?: CachedResult | null,
 ): Promise<CachedResult> {
-  const cached = await readResult(ctx.env, target.season, target.round, target.code)
+  const cached =
+    cachedInput === undefined
+      ? await readResult(ctx.env, target.season, target.round, target.code)
+      : cachedInput
 
   if (
     cached?.state === 'final' &&
@@ -497,13 +505,20 @@ export async function refreshSession(
   )
 }
 
+/** A session the cron wants to refresh, with the value it already read. */
+export interface DueSession {
+  target: SessionTarget
+  cached: CachedResult | null
+}
+
 /**
  * Sessions a cron tick should consider. Reads are cheap and bounded: only
  * sessions from the last week are candidates, and the batch is rotated by the
- * persisted `checkedAt` so every session gets a turn.
+ * persisted `checkedAt` so every session gets a turn. The value read here is
+ * handed to `refreshSession` so a tick does not read the same key twice.
  */
-export async function dueSessions(ctx: RefreshContext, now: number): Promise<SessionTarget[]> {
-  const items: Array<{ target: SessionTarget; checkedAt: number }> = []
+export async function dueSessions(ctx: RefreshContext, now: number): Promise<DueSession[]> {
+  const items: Array<DueSession & { checkedAt: number }> = []
 
   for (const race of ctx.races) {
     for (const window of sessionWindows(race)) {
@@ -514,13 +529,12 @@ export async function dueSessions(ctx: RefreshContext, now: number): Promise<Ses
       const isFinal = cached?.state === 'final'
 
       if (isFinal) {
-        if (cached.recheckAt !== null) {
-          if (now < Date.parse(cached.recheckAt)) continue
-        } else if (now - Date.parse(cached.checkedAt) < FINAL_RECHECK_OFFSETS_MS[2]) {
-          // A final with no recheck schedule is due once, then left alone for
-          // the rest of the amendment window.
-          continue
-        }
+        // After the last amendment check `recheckAt` is null: stop polling.
+        // `checkedAt` is not persisted when nothing changes, so the old
+        // "revalidate a day later" fallback could never expire and re-fetched
+        // the same final every two minutes until it left the candidate window.
+        // An old final is still revalidated on demand (see `isFresh`).
+        if (cached.recheckAt === null || now < Date.parse(cached.recheckAt)) continue
       } else if (now > window.end + FREQUENT_POLL_WINDOW_MS) {
         continue
       }
@@ -535,13 +549,14 @@ export async function dueSessions(ctx: RefreshContext, now: number): Promise<Ses
           race,
           window,
         },
+        cached,
         checkedAt: cached?.checkedAt ? Date.parse(cached.checkedAt) : 0,
       })
     }
   }
 
   items.sort((left, right) => left.checkedAt - right.checkedAt)
-  return items.slice(0, CRON_SESSION_CAP).map((item) => item.target)
+  return items.slice(0, CRON_SESSION_CAP).map(({ target, cached }) => ({ target, cached }))
 }
 
 export interface RefreshBatch {
@@ -551,8 +566,10 @@ export interface RefreshBatch {
 
 /** Run a cron batch without letting one bad session fail the whole tick. */
 export async function refreshDueSessions(ctx: RefreshContext, now: number): Promise<RefreshBatch> {
-  const targets = await dueSessions(ctx, now)
-  const settled = await Promise.allSettled(targets.map((target) => refreshSession(target, ctx)))
+  const due = await dueSessions(ctx, now)
+  const settled = await Promise.allSettled(
+    due.map(({ target, cached }) => refreshSession(target, ctx, cached)),
+  )
 
   const results: CachedResult[] = []
   const errors: string[] = []
@@ -561,7 +578,7 @@ export async function refreshDueSessions(ctx: RefreshContext, now: number): Prom
     if (outcome.status === 'fulfilled') {
       results.push(outcome.value)
     } else {
-      const target = targets[index]
+      const { target } = due[index]
       const message =
         outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason)
       errors.push(`${target.season}/${target.round}/${target.code}: ${message}`)

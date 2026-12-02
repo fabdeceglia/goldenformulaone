@@ -299,7 +299,9 @@ export function resultSignature(result: CachedResult): string {
     complete: result.complete,
     session: result.session ? classificationHash(result.session) : null,
     fetchedAt: result.fetchedAt,
-    nextAttemptAt: result.nextAttemptAt,
+    // `nextAttemptAt` is deliberately excluded: a provisional result moves it
+    // forward on every poll, and persisting that alone would write one key per
+    // session every five minutes for the whole 24-hour poll window.
     recheckAt: result.recheckAt,
     sources: {
       jolpica: status(result.sources.jolpica),

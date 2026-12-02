@@ -235,7 +235,7 @@ async function handleResults(
     // the background. The revision guard prevents a downgrade if this races
     // with cron.
     ctx.waitUntil(
-      refreshSession(target, context).catch((cause: unknown) => {
+      refreshSession(target, context, cached).catch((cause: unknown) => {
         console.error(
           JSON.stringify({
             event: 'results.background.error',
@@ -255,7 +255,7 @@ async function handleResults(
   }
 
   try {
-    const refreshed = await refreshSession(target, context)
+    const refreshed = await refreshSession(target, context, cached)
     console.log(
       JSON.stringify({
         event: 'results.refresh',
@@ -355,11 +355,20 @@ export default {
       // Only a real state change has to bypass the ten-minute heartbeat, so a
       // tick that merely rechecked a session does not consume a KV write.
       let changed = false
+      const seasonsToWarm = new Set<string>()
       for (const result of batch.results) {
         const id = `${result.season}:${result.round}:${result.code}`
         const before = sessions.get(id)
         if (!before || before.state !== result.state || before.source !== result.source) {
           changed = true
+        }
+
+        // Standings only move when a session is classified. Refreshing them on
+        // every tick that touched a live or pending session turned the cron
+        // into thousands of KV writes a day; on-demand requests still cover a
+        // late amendment.
+        if (result.state === 'final' && before?.state !== 'final') {
+          seasonsToWarm.add(result.season)
         }
 
         sessions.set(id, {
@@ -388,10 +397,10 @@ export default {
         console.error(JSON.stringify({ event: 'cron.session.errors', errors: batch.errors }))
       }
 
-      // Refresh standings for any season that had a session change.
-      // This keeps the tables fresh before any browser asks.
-      const seasonsWithChanges = new Set(batch.results.map((r) => r.season))
-      for (const season of seasonsWithChanges) {
+      // Standings for a season that just had a session classified. The table
+      // is fetched before any browser asks, and `refreshStandingsCron` skips a
+      // write when the payload is unchanged.
+      for (const season of seasonsToWarm) {
         await refreshStandingsCron(env, season, now).catch(() => undefined)
       }
     } catch (cause) {
