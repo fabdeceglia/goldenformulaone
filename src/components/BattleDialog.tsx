@@ -15,6 +15,7 @@ import type { BattleCode, BattleProgress, BattleSession } from '../lib/battleSou
 import { BattleCockpit } from './BattleCockpit'
 import { BattleControls } from './BattleControls'
 import { BattleGapBar } from './BattleGapBar'
+import { BattleTelemetryChart } from './BattleTelemetryChart'
 import { BattleTrack } from './BattleTrack'
 import { ErrorState, Loading } from './Feedback'
 import { Modal } from './Modal'
@@ -549,24 +550,28 @@ function BattleView({
       <div className="battle__stage">
         <BattleTrack battle={battle} current={current} />
 
-        <div className="battle__cockpits">
-          <BattleCockpit
-            driver={battle.a.driver}
-            lap={battle.a.lap}
-            telemetry={state.a}
-            finished={current >= battle.a.lap.duration}
-            leading={state.lead === 'a'}
-          />
-          <BattleCockpit
-            driver={battle.b.driver}
-            lap={battle.b.lap}
-            telemetry={state.b}
-            finished={current >= battle.b.lap.duration}
-            leading={state.lead === 'b'}
-          />
-        </div>
+        <BattleTelemetryChart a={battle.a} b={battle.b} current={current} />
 
-        <SectorTable a={battle.a} b={battle.b} />
+        <div className="battle__side">
+          <div className="battle__cockpits">
+            <BattleCockpit
+              driver={battle.a.driver}
+              lap={battle.a.lap}
+              telemetry={state.a}
+              finished={current >= battle.a.lap.duration}
+              leading={state.lead === 'a'}
+            />
+            <BattleCockpit
+              driver={battle.b.driver}
+              lap={battle.b.lap}
+              telemetry={state.b}
+              finished={current >= battle.b.lap.duration}
+              leading={state.lead === 'b'}
+            />
+          </div>
+
+          <SectorTable a={battle.a} b={battle.b} />
+        </div>
       </div>
 
       <BattleControls

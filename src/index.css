@@ -4160,14 +4160,14 @@ a:hover {
 
 /* ---------- Map ---------- */
 
-/* ---------- Stage: track + sectors left, cockpits right ---------- */
+/* ---------- Stage: track + chart left, cockpits + sectors right ---------- */
 
 .battle__stage {
   display: grid;
   grid-template-columns: minmax(0, 1.55fr) minmax(19rem, 1fr);
   grid-template-areas:
-    'track cockpits'
-    'sectors cockpits';
+    'track side'
+    'chart side';
   gap: 0.8rem;
   align-items: start;
   margin-top: 0.9rem;
@@ -4178,14 +4178,27 @@ a:hover {
   margin: 0;
 }
 
+.battle__chart {
+  grid-area: chart;
+  margin: 0;
+}
+
+/* Right column: the cockpits and the sector/delta table stack tightly so the
+   table sits directly under the telemetry cards instead of under the circuit. */
+.battle__side {
+  grid-area: side;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
 .battle__stage .battle__cockpits {
-  grid-area: cockpits;
   grid-template-columns: minmax(0, 1fr);
   margin-top: 0;
 }
 
 .battle__stage .battle__sectors {
-  grid-area: sectors;
   margin-top: 0;
 }
 
@@ -4193,54 +4206,133 @@ a:hover {
   max-height: 46vh;
 }
 
-.battle__ribbons {
-  display: grid;
-  gap: 0.3rem;
+.battle__caption {
+  margin: 0;
 }
 
-.battle__ribbon-row {
-  display: grid;
-  grid-template-columns: 3.2rem minmax(0, 1fr) 2.6rem;
-  align-items: center;
-  gap: 0.5rem;
-}
+/* ---------- Speed & delta chart ---------- */
 
-.battle__ribbon-code {
-  font-size: 0.64rem;
-  font-weight: 800;
-  font-stretch: var(--condensed);
-  letter-spacing: 0.05em;
-}
-
-.battle__ribbon {
-  position: relative;
-  height: 0.4rem;
+.battle__chart-shell {
+  overflow: hidden;
+  padding: 0.3rem 0.35rem 0.15rem;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--radius);
   background: var(--paper-sunken);
 }
 
-/* No transition: the playhead moves every frame, and a transition would make
-   the marker lag behind the car on the map. */
-.battle__ribbon-marker {
-  position: absolute;
-  top: 50%;
-  width: 0.7rem;
-  height: 0.7rem;
-  border: 2px solid var(--paper-raised);
-  border-radius: 50%;
-  transform: translate(-50%, -50%);
+.battle__chart-svg {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 
-.battle__ribbon-pct {
+.battle__chart-grid line {
+  stroke: var(--line);
+  stroke-width: 1;
+  opacity: 0.6;
+}
+
+.battle__chart-grid text,
+.battle__chart-axis-title {
+  fill: var(--ink-muted);
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.battle__chart-axis-title {
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.battle__chart-zero {
+  stroke: var(--ink-muted);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+  opacity: 0.5;
+}
+
+.battle__chart-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.92;
+}
+
+.battle__chart-line--dashed {
+  stroke-dasharray: 5 3;
+}
+
+.battle__chart-line--delta {
+  stroke: var(--ink);
+  stroke-width: 1.4;
+  opacity: 0.7;
+}
+
+/* The playhead is the one moving element on the chart, so it gets the accent
+   colour and a wider stroke to stay legible over the two speed lines. */
+.battle__chart-playhead {
+  stroke: var(--amber);
+  stroke-width: 2.5;
+  opacity: 0.95;
+}
+
+.battle__chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.9rem;
+  margin-top: 0.4rem;
   color: var(--ink-muted);
   font-size: 0.62rem;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
+  font-weight: 800;
+  font-stretch: var(--condensed);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 
-.battle__caption {
-  margin: 0;
+.battle__chart-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.battle__chart-swatch {
+  width: 1.1rem;
+  height: 0;
+  border-top: 2px solid currentColor;
+}
+
+.battle__chart-swatch--dashed {
+  border-top-style: dashed;
+}
+
+.battle__chart-swatch--delta {
+  border-top-color: var(--ink-muted);
+  border-top-width: 1.4px;
+}
+
+.battle__chart-key--delta {
+  margin-left: auto;
+}
+
+.battle__chart-caption {
+  margin: 0.35rem 0 0;
+  color: var(--ink-muted);
+  font-size: 0.62rem;
+  line-height: 1.3;
+}
+
+.battle__chart-empty {
+  padding: 2rem 1rem;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  color: var(--ink-muted);
+  font-size: 0.72rem;
+  text-align: center;
 }
 
 /* ---------- Cockpits ---------- */
@@ -4255,8 +4347,8 @@ a:hover {
 .battle__cockpit {
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
-  padding: 0.7rem 0.8rem 0.75rem;
+  gap: 0.4rem;
+  padding: 0.55rem 0.7rem 0.6rem;
   border: 1px solid var(--line);
   border-top: 3px solid var(--line-strong);
   border-radius: var(--radius);
@@ -4312,6 +4404,13 @@ a:hover {
   white-space: nowrap;
 }
 
+.battle__cockpit-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.2rem;
+}
+
 .battle__cockpit-lap {
   color: var(--ink-muted);
   font-size: 0.72rem;
@@ -4323,8 +4422,15 @@ a:hover {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 0.6rem;
-  padding: 0.1rem 0;
+  gap: 0.5rem;
+}
+
+/* DRS and gear share one block on the right of the speed readout, so the card
+   does not need a separate footer row for the DRS state. */
+.battle__readout-side {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
 }
 
 .battle__speed {
@@ -4381,7 +4487,7 @@ a:hover {
   align-items: baseline;
   justify-content: space-between;
   gap: 0.4rem;
-  margin-bottom: 0.22rem;
+  margin-bottom: 0.16rem;
   color: var(--ink-muted);
   font-size: 0.58rem;
   font-weight: 800;
@@ -4398,7 +4504,7 @@ a:hover {
 }
 
 .battle__bar {
-  height: 0.42rem;
+  height: 0.38rem;
   overflow: hidden;
   border-radius: 999px;
   background: var(--paper-sunken);
@@ -4430,16 +4536,6 @@ a:hover {
 .battle__pedals > div + div {
   padding-left: 0.6rem;
   border-left: 1px solid var(--line);
-}
-
-.battle__cockpit-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin-top: auto;
-  padding-top: 0.45rem;
-  border-top: 1px solid var(--line);
 }
 
 .battle__drs,
@@ -4587,8 +4683,8 @@ a:hover {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
       'track'
-      'cockpits'
-      'sectors';
+      'chart'
+      'side';
   }
 
   .battle__stage .battle__cockpits {

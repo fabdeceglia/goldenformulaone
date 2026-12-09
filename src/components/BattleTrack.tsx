@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { readableInk } from '../api/teams'
 import { prepareCircuit } from '../lib/circuit'
-import { lapProgressAt, locationAt } from '../lib/battle'
+import { locationAt } from '../lib/battle'
 import type { QualifyingBattle } from '../lib/battle'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 
@@ -22,8 +22,7 @@ const BATTLE_MAP_HEIGHT_SHORT = 355
 /**
  * Both laps share one circuit frame, so their coordinates can be plotted
  * directly. The cars are ghost markers: `location` has no lateral placement, so
- * they sit on the same driven line. The two progress rows underneath carry the
- * separation that the dots cannot show when they overlap.
+ * they sit on the same driven line.
  */
 export function BattleTrack({ battle, current }: BattleTrackProps) {
   const shortViewport = useMediaQuery('(min-width: 721px) and (max-height: 880px)')
@@ -89,26 +88,6 @@ export function BattleTrack({ battle, current }: BattleTrackProps) {
             </g>
           ))}
         </svg>
-      </div>
-
-      <div className="battle__ribbons">
-        {sides.map(({ key, side }) => {
-          const progress = lapProgressAt(side.lap, current) * 100
-          return (
-            <div className="battle__ribbon-row" key={key}>
-              <span className="battle__ribbon-code" style={{ color: side.driver.color }}>
-                {side.driver.acronym}
-              </span>
-              <div className="battle__ribbon" aria-hidden="true">
-                <span
-                  className="battle__ribbon-marker"
-                  style={{ left: `${progress}%`, background: side.driver.color }}
-                />
-              </div>
-              <span className="battle__ribbon-pct">{Math.round(progress)}%</span>
-            </div>
-          )
-        })}
       </div>
 
       <figcaption className="replay__map-caption battle__caption">

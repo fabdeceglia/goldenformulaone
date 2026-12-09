@@ -42,7 +42,10 @@ export function BattleCockpit({ driver, lap, telemetry, finished, leading }: Bat
           </p>
           <p className="battle__cockpit-name">{driver.name}</p>
         </div>
-        <span className="battle__cockpit-lap">{formatLapTime(lap.duration)}</span>
+        <div className="battle__cockpit-meta">
+          <span className="battle__cockpit-lap">{formatLapTime(lap.duration)}</span>
+          {finished ? <span className="battle__finished">Finished</span> : null}
+        </div>
       </header>
 
       <div className="battle__readout">
@@ -50,9 +53,14 @@ export function BattleCockpit({ driver, lap, telemetry, finished, leading }: Bat
           <strong>{telemetry.speed === null ? '—' : Math.round(telemetry.speed)}</strong>
           <span>km/h</span>
         </div>
-        <div className="battle__gear">
-          <strong>{gear}</strong>
-          <span>gear</span>
+        <div className="battle__readout-side">
+          <span className="battle__drs" data-state={drs}>
+            {drsLabel}
+          </span>
+          <div className="battle__gear">
+            <strong>{gear}</strong>
+            <span>gear</span>
+          </div>
         </div>
       </div>
 
@@ -90,13 +98,6 @@ export function BattleCockpit({ driver, lap, telemetry, finished, leading }: Bat
           </div>
         </div>
       </div>
-
-      <footer className="battle__cockpit-foot">
-        <span className="battle__drs" data-state={drs}>
-          {drsLabel}
-        </span>
-        {finished ? <span className="battle__finished">Finished</span> : null}
-      </footer>
     </article>
   )
 }
