@@ -102,13 +102,6 @@ function Plate({ row, segments, slot, pole = false }: PlateProps) {
       <span className="plate__meta">
         <span className="plate__team">{team?.name ?? '—'}</span>
         <span className="plate__detail">
-          {segments.length > 0 && (
-            <span className="plate__dots" aria-hidden="true">
-              {row.segments.map((set, index) => (
-                <i key={segments[index]} className={`plate__dot${set ? ' is-set' : ''}`} />
-              ))}
-            </span>
-          )}
           {delta !== null && delta !== 0 && (
             <Move delta={delta} qualified={entry.position} slot={slot} />
           )}

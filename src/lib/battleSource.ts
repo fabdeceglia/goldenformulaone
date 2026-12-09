@@ -232,7 +232,7 @@ export async function loadBattle({
   onProgress,
 }: LoadBattleOptions): Promise<QualifyingBattle> {
   if (driverA === driverB) {
-    throw new BattleUnavailableError('Pick two different drivers for a 1v1 battle.')
+    throw new BattleUnavailableError('Pick two different drivers for a versus.')
   }
 
   const key = battleCacheKey(session, driverA, lapA, driverB, lapB)

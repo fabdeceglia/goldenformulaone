@@ -966,25 +966,6 @@ a:hover {
   color: var(--battle-green);
 }
 
-/* One dot per segment: filled when a time was set, hollow when the car was
-   already out of that part of qualifying. */
-.plate__dots {
-  display: inline-flex;
-  gap: 0.18rem;
-}
-
-.plate__dot {
-  width: 0.42rem;
-  height: 0.42rem;
-  border: 1px solid var(--line-strong);
-  border-radius: 50%;
-}
-
-.plate__dot.is-set {
-  border-color: var(--ink);
-  background: var(--ink);
-}
-
 .grid__out {
   margin-top: 0.4rem;
 }
@@ -3885,6 +3866,9 @@ a:hover {
     gap: 0.35rem;
   }
 
+  /* A phone plate drops the given name, the widest part of the name, and keeps
+     the surname. The given name is taken out of flow rather than removed, so
+     assistive tech still hears it instead of a bare surname. */
   .plate__given {
     position: absolute;
     width: 1px;
@@ -3926,7 +3910,7 @@ a:hover {
   }
 }
 
-/* ---------- Qualifying battle (1v1) ---------- */
+/* ---------- Qualifying versus ---------- */
 
 .battle {
   padding: 1.2rem 1.3rem 1.35rem;

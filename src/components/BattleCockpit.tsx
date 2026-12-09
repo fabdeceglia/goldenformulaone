@@ -18,7 +18,7 @@ function barWidth(value: number | null, max: number): string {
 }
 
 /**
- * One driver's side of the 1v1: a cockpit HUD rather than a fake onboard camera.
+ * One driver's side of the versus: a cockpit HUD rather than a fake onboard camera.
  * Only channels OpenF1 actually publishes are shown, so nothing is invented.
  */
 export function BattleCockpit({ driver, lap, telemetry, finished, leading }: BattleCockpitProps) {

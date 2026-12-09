@@ -58,7 +58,7 @@ const INITIAL_BATTLE_PROGRESS: BattleProgress = {
 const ARROW_STEP = 1_000
 
 /**
- * Qualifying 1v1: a setup step that loads the session and every timed lap, then
+ * Qualifying Versus: a setup step that loads the session and every timed lap, then
  * a battle step that owns one lap-relative playhead. The map, cockpits and gap
  * are pure views of that playhead, exactly like the race replay.
  */
@@ -271,7 +271,7 @@ export function BattleDialog({ race, code, onClose }: BattleDialogProps) {
   }
 
   return (
-    <Modal label={`Qualifying battle — ${race.raceName}`} size="wide" onClose={onClose}>
+    <Modal label={`Qualifying Versus — ${race.raceName}`} size="wide" onClose={onClose}>
       <div className="battle">
         {sessionState.status === 'loading' && <BattleLoading progress={sessionState.progress} />}
 
@@ -352,7 +352,7 @@ function BattleHeader({
     <header className="replay__head">
       <div>
         <p className="replay__kicker">
-          {session.season} · {session.code === 'SQ' ? 'Sprint Qualifying' : 'Qualifying'} 1v1
+          {session.season} · {session.code === 'SQ' ? 'Sprint Qualifying' : 'Qualifying'} Versus
         </p>
         <h2 className="replay__title">{race.raceName}</h2>
         <p className="replay__subtitle">

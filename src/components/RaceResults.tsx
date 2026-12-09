@@ -194,9 +194,9 @@ export function RaceResults({
         : undefined
   const battleReady = battleCode !== null && sessionUnlocked
   const battleHint = !selectedEntry
-    ? 'The 1v1 battle will be available after the session starts.'
+    ? 'Versus will be available after the session starts.'
     : !sessionUnlocked
-      ? 'The 1v1 battle will be available about 30 minutes after the chequered flag.'
+      ? 'Versus will be available about 30 minutes after the chequered flag.'
       : undefined
 
   return (
@@ -276,7 +276,7 @@ export function RaceResults({
                     if (battleReady) setBattleOpen(true)
                   }}
                 >
-                  1v1 Battle
+                  Versus
                 </button>
                 {battleHint && (
                   <span className="sr-only" id="battle-hint">
