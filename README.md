@@ -354,7 +354,7 @@ npm run replays -- --session 11388 --force    # one session, overwrite
 The script spaces requests two seconds apart, caches raw responses under `.cache/`
 (git-ignored), and writes `public/replays/index.json` and `public/circuits.json` alongside
 the replay files. Most races are **0.5–0.9 MB gzipped** at 2 Hz; the 2026 season is about
-**13.4 MB gzipped** (39 MB on disk). `--hz 1` roughly halves that at the cost of smoother
+**18 MB gzipped** (39 MB on disk). `--hz 1` roughly halves that at the cost of smoother
 cornering. Baked files are committed, so the feature works with no runtime OpenF1 dependency.
 
 Two 2026 circuits — Madring and Kuala Lumpur — have no published geometry in Multiviewer.
