@@ -1,6 +1,5 @@
 import { formatLapTime } from '../lib/replay'
 import type { BattleTelemetrySample, BattleDriver, BattleLap } from '../lib/battle'
-import { drsState } from '../lib/battle'
 
 interface BattleCockpitProps {
   driver: BattleDriver
@@ -22,8 +21,6 @@ function barWidth(value: number | null, max: number): string {
  * Only channels OpenF1 actually publishes are shown, so nothing is invented.
  */
 export function BattleCockpit({ driver, lap, telemetry, finished, leading }: BattleCockpitProps) {
-  const drs = drsState(telemetry.drs)
-  const drsLabel = drs === 'on' ? 'DRS open' : drs === 'ready' ? 'DRS ready' : 'DRS closed'
   const gear = telemetry.gear === null ? '—' : telemetry.gear === 0 ? 'N' : String(telemetry.gear)
 
   return (
@@ -53,14 +50,9 @@ export function BattleCockpit({ driver, lap, telemetry, finished, leading }: Bat
           <strong>{telemetry.speed === null ? '—' : Math.round(telemetry.speed)}</strong>
           <span>km/h</span>
         </div>
-        <div className="battle__readout-side">
-          <span className="battle__drs" data-state={drs}>
-            {drsLabel}
-          </span>
-          <div className="battle__gear">
-            <strong>{gear}</strong>
-            <span>gear</span>
-          </div>
+        <div className="battle__gear">
+          <strong>{gear}</strong>
+          <span>gear</span>
         </div>
       </div>
 

@@ -462,10 +462,3 @@ export function formatBattleDelta(millisValue: number): string {
   if (Math.abs(seconds) < 0.0005) return '0.000'
   return `${seconds < 0 ? '-' : '+'}${Math.abs(seconds).toFixed(3)}`
 }
-
-/** DRS is a flag, not a percentage: 8 means eligible, 10/12/14 mean open. */
-export function drsState(value: number | null): 'on' | 'ready' | 'off' {
-  if (value === 8) return 'ready'
-  if (value === 10 || value === 12 || value === 14) return 'on'
-  return 'off'
-}

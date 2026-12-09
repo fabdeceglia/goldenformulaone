@@ -4425,14 +4425,6 @@ a:hover {
   gap: 0.5rem;
 }
 
-/* DRS and gear share one block on the right of the speed readout, so the card
-   does not need a separate footer row for the DRS state. */
-.battle__readout-side {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-}
-
 .battle__speed {
   display: flex;
   align-items: baseline;
@@ -4538,34 +4530,17 @@ a:hover {
   border-left: 1px solid var(--line);
 }
 
-.battle__drs,
 .battle__finished {
   padding: 0.1rem 0.42rem;
-  border: 1px solid var(--line-strong);
+  border: 1px solid transparent;
   border-radius: 999px;
+  background: var(--paper-sunken);
   color: var(--ink-muted);
   font-size: 0.56rem;
   font-weight: 800;
   font-stretch: var(--condensed);
   text-transform: uppercase;
   letter-spacing: 0.05em;
-}
-
-.battle__drs[data-state='ready'] {
-  border-color: var(--amber);
-  background: rgba(255, 150, 11, 0.12);
-  color: var(--amber-ink);
-}
-
-.battle__drs[data-state='on'] {
-  border-color: var(--battle-green);
-  background: var(--battle-green);
-  color: var(--paper);
-}
-
-.battle__finished {
-  border-color: transparent;
-  background: var(--paper-sunken);
 }
 
 /* ---------- Sectors ---------- */
